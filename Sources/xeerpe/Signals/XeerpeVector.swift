@@ -5,8 +5,8 @@ public typealias XeerpeVector = XeerpeSignal<CGPoint>
 
 extension XeerpeSignal where Value == CGPoint {
     /// Device tilt. On devices without an accelerometer, the pointer's
-    /// offset from the center of the view.
-    public static var tilt: XeerpeVector { .init(inputs: .tilt) { $0.tilt } }
+    /// offset from the center of the view. Zero with Reduce Motion on.
+    public static var tilt: XeerpeVector { .init(inputs: .tilt) { $0.reduceMotion ? .zero : $0.tilt } }
     /// Drag offset, springing back to zero when released.
     public static var drag: XeerpeVector { .init(inputs: .drag) { $0.drag } }
     /// Finger or pointer position from the center; zero when untouched.

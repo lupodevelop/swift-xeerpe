@@ -27,6 +27,16 @@ import Testing
         }
     }
 
+    /// Every effect that reads `.tilt` goes through this signal, so it is the
+    /// one place where Reduce Motion has to hold the light still.
+    @Test func tiltReadsZeroUnderReduceMotion() {
+        for _ in 0..<100 {
+            let tilt = CGPoint(x: Double.random(in: -1...1), y: Double.random(in: -1...1))
+            #expect(XeerpeVector.tilt.value(in: XeerpeContext(tilt: tilt)) == tilt)
+            #expect(XeerpeVector.tilt.value(in: XeerpeContext(tilt: tilt, reduceMotion: true)) == .zero)
+        }
+    }
+
     @Test func sineTimeSignalStaysInRangeAndIsPeriodic() {
         for _ in 0..<100 {
             let from = Double.random(in: -3...3), to = Double.random(in: -3...3)

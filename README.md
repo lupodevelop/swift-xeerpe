@@ -47,6 +47,9 @@ Any value can be a signal:
 bar.xeerpe { .glow(.orange, radius: .binding($volume).mapped(to: 0, 14)) }
 ```
 
+Effects follow the system's Reduce Motion setting: tilt reads zero and moving
+effects hold still.
+
 Your own Metal shader becomes an effect that chains like the built-in ones:
 
 ```swift

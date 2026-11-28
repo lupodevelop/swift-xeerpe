@@ -86,3 +86,18 @@ extension XeerpeEffect {
     }
 }
 ```
+
+## Reduce Motion
+
+xeerpe follows the system's Reduce Motion setting without any code from you.
+With it on, tilt reads zero, so surfaces that react to the device or pointer
+hold still. Effects that run on time freeze, effects that play once, like a
+ripple or sparks, do not start, and state changes apply without animation.
+What stays is the still look of each effect.
+
+In your own shader, read `ctx.reduceMotion` to do the same. A shader driven
+by time holds still with:
+
+```swift
+let t = ctx.reduceMotion ? 0 : ctx.time
+```
