@@ -10,7 +10,9 @@ private let log = Logger(subsystem: "xeerpe", category: "chain")
 /// never moves the hit area. Time is measured from when the view appeared.
 /// Vector inputs (tilt, touch, drag) are smoothed and run frames only while
 /// they move: during a gesture, while hovered, and briefly after release.
-/// In Low Power Mode frames run at half the rate.
+/// In Low Power Mode frames run at half the rate. Inside a scroll view
+/// (iOS 18, macOS 15, tvOS 18, watchOS 11, visionOS 2 and later) frames
+/// stop while the view is scrolled out of sight.
 struct XeerpeModifier: ViewModifier {
     let chain: XeerpeChain
     let inputs: XeerpeInput
@@ -38,13 +40,18 @@ struct XeerpeModifier: ViewModifier {
     @State private var settling = false
     @State private var settleToken = 0
     @State private var smoothers = XeerpeSmoothers()
+    @State private var visible = true
 
     init(chain: XeerpeChain) {
         self.chain = chain
         self.inputs = chain.inputs
+        // The modifier is rebuilt on every update of its parent: conflicts
+        // are looked for in debug builds only.
+        #if DEBUG
         for c in chain.conflicts {
             log.warning("Effects \(c.first) and \(c.second) both claim \(c.property.rawValue)")
         }
+        #endif
     }
 
     private struct Interaction: Equatable { var hover: Bool, press: Bool, focus: Bool }
@@ -59,7 +66,7 @@ struct XeerpeModifier: ViewModifier {
     }
 
     private var needsFrames: Bool {
-        guard !reduceMotion else { return false }
+        guard !reduceMotion, visible else { return false }
         if inputs.contains(.time) || (inputs.contains(.tap) && tapActive) { return true }
         guard usesVectors else { return false }
         return deviceTilt || dragLocation != nil || pointer != nil || settling
@@ -89,6 +96,7 @@ struct XeerpeModifier: ViewModifier {
         .animation(animation, value: windowState)
         #endif
         .modifier(MotionLifetime(active: inputs.contains(.tilt)))
+        .modifier(ScrollVisibility(visible: $visible))
     }
 
     private func context(time: TimeInterval, lowPower: Bool) -> XeerpeContext {
@@ -210,6 +218,19 @@ struct XeerpeModifier: ViewModifier {
         }
         #endif
         return view
+    }
+}
+
+/// Reports whether any part of the view is inside its scroll view's visible
+/// area. Outside a scroll view, and before iOS 18 and macOS 15, it stays true.
+private struct ScrollVisibility: ViewModifier {
+    @Binding var visible: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, tvOS 18, watchOS 11, visionOS 2, *) {
+            content.onScrollVisibilityChange(threshold: 0.001) { visible = $0 }
+        } else {
+            content
+        }
     }
 }
 
