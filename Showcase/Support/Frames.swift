@@ -12,6 +12,8 @@ import xeerpe
 struct Scene {
     let size: CGSize
     let frames: Int
+    /// Pixels per point.
+    var scale: CGFloat = 3
     let draw: @MainActor (Double) -> AnyView
 }
 
@@ -58,6 +60,19 @@ let scenes: [String: Scene] = [
         }
         .foregroundStyle(.white).frame(width: size.width, height: size.height).xeerpe(.pond(), at: ctx))
     },
+    // Demo loops, 30 frames a second, drawn at 2x for GIFs.
+    "title-recorder": Scene(size: CGSize(width: 800, height: 450), frames: 90, scale: 2) { p in
+        AnyView(TitleDemo(p: p, title: "Voice recorder", effects: ".voiceWave  ·  .edgeGlow"))
+    },
+    "title-pack": Scene(size: CGSize(width: 800, height: 450), frames: 90, scale: 2) { p in
+        AnyView(TitleDemo(p: p, title: "Card pack", effects: ".shatter  ·  .holoLines  ·  .glare  ·  .tilt3D"))
+    },
+    "title-orb": Scene(size: CGSize(width: 800, height: 450), frames: 90, scale: 2) { p in
+        AnyView(TitleDemo(p: p, title: "Thinking orb", effects: ".dotSphere  ·  .glow"))
+    },
+    "recorder": Scene(size: CGSize(width: 800, height: 450), frames: 165, scale: 2) { p in AnyView(RecorderDemo(p: p)) },
+    "pack": Scene(size: CGSize(width: 800, height: 450), frames: 165, scale: 2) { p in AnyView(PackDemo(p: p)) },
+    "orb": Scene(size: CGSize(width: 800, height: 450), frames: 210, scale: 2) { p in AnyView(OrbDemo(p: p)) },
     // Content pouring in from the center.
     "reveal": Scene(size: CGSize(width: 800, height: 450), frames: 120) { p in
         let size = CGSize(width: 800, height: 450)
@@ -78,9 +93,6 @@ let scenes: [String: Scene] = [
     },
 ]
 
-/// Pixels per point: 2400 px wide frames stay sharp on a large retina screen.
-private let frameScale: CGFloat = 3
-
 /// Writes every frame of a scene as numbered PNGs into `dir`.
 @MainActor
 func renderFrames(_ name: String, into dir: URL) throws {
@@ -91,7 +103,7 @@ func renderFrames(_ name: String, into dir: URL) throws {
     for i in 0..<scene.frames {
         let p = Double(i) / Double(scene.frames - 1)
         let renderer = ImageRenderer(content: scene.draw(p).environment(\.colorScheme, .dark))
-        renderer.scale = frameScale
+        renderer.scale = scene.scale
         guard let image = renderer.cgImage,
               let out = CGImageDestinationCreateWithURL(dir.appendingPathComponent(String(format: "%04d.png", i + 1)) as CFURL,
                                                         UTType.png.identifier as CFString, 1, nil) else {
@@ -100,6 +112,6 @@ func renderFrames(_ name: String, into dir: URL) throws {
         CGImageDestinationAddImage(out, image, nil)
         guard CGImageDestinationFinalize(out) else { print("write failed at frame \(i)"); exit(1) }
     }
-    print("frames \(scene.frames) \(Int(scene.size.width * frameScale)) \(Int(scene.size.height * frameScale))")
+    print("frames \(scene.frames) \(Int(scene.size.width * scene.scale)) \(Int(scene.size.height * scene.scale))")
 }
 #endif
