@@ -17,12 +17,12 @@ const repo = import.meta.env.PUBLIC_REPO_URL as string | undefined;
 // Swift API below, so a renamed or removed effect fails the build.
 const families: [string, string[]][] = [
   ["Basics", ["blur", "opacity", "scale", "gradient", "fill", "pulse", "breathe", "shimmer", "backdrop", "surface", "preset"]],
-  ["Light", ["glow", "bloom", "aura", "edgeGlow", "spotlight", "borderBeam", "halation", "lightLeak", "glare"]],
-  ["Metals and finishes", ["chrome", "foil", "holo", "pearl", "brushed", "guilloche", "bevel", "emboss", "sparkle"]],
-  ["Film and print", ["grade", "grain", "gradientMap", "duo", "vignette", "halftone", "dither", "riso", "colorBleed", "toon"]],
+  ["Light", ["glow", "bloom", "aura", "edgeGlow", "spotlight", "borderBeam", "halation", "lightLeak", "glare", "holoLines", "flowLines", "reflection"]],
+  ["Metals and finishes", ["chrome", "foil", "holo", "pearl", "brushed", "guilloche", "bevel", "emboss", "sparkle", "inflate", "reeded"]],
+  ["Film and print", ["grade", "grain", "gradientMap", "duo", "vignette", "halftone", "dither", "riso", "colorBleed", "toon", "colorDither", "sharpen", "sketch", "chromatic", "kaleidoscope"]],
   ["Old screens", ["scanlines", "phosphor", "barrel", "flicker", "tracking", "glitch", "pixelate", "ascii", "matrix"]],
   ["Reveal and hide", ["reveal", "hoverReveal", "inkReveal", "torch", "focusReveal", "spoiler", "scratch", "blurSweep", "privacy"]],
-  ["Liquid and particles", ["liquid", "ripple", "lens", "gooey", "smoke", "sparks", "burn", "embers", "genie", "starfield", "dotField"]],
+  ["Liquid and particles", ["liquid", "ripple", "lens", "gooey", "smoke", "sparks", "burn", "embers", "genie", "starfield", "dotField", "dotSphere", "dotTunnel", "fringeWave", "voiceWave", "trail", "swirl", "shatter", "crumple"]],
   ["Depth and touch", ["tilt3D", "card", "viewAngle", "glass", "transfer", "transferSource", "transferTarget", "feedback", "loading"]],
 ];
 // npm scripts run in Site/, so the Swift sources are one level up.
