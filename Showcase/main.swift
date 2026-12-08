@@ -1,7 +1,6 @@
-// Live showcase window. With a path argument it writes a PNG of a tab
-// (optional second argument: a tab such as reveal or backgrounds; optional
-// third: a catalog category). Pointer and tap
-// effects need the live window. macOS only.
+// The showcase window. With a path argument it writes a PNG of a tab
+// instead (second argument: a tab such as reveal; third: a catalog
+// category). Pointer and tap effects need the live window. macOS only.
 #if os(macOS)
 import SwiftUI
 import AppKit
@@ -13,113 +12,84 @@ nonisolated(unsafe) var snapshotCategory: XeerpeCategory?
 /// Set only when writing a PNG, from XEERPE_PROGRESS: freezes progress-driven demos at that value.
 nonisolated(unsafe) var snapshotProgress: Double? = ProcessInfo.processInfo.environment["XEERPE_PROGRESS"].flatMap(Double.init)
 
-let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
-let ink = Color(red: 0.04, green: 0.045, blue: 0.07)
-
-@MainActor
-struct Demo<Content: View>: View {
-    let title: String, hint: String, code: String
-    let content: Content
-    init(_ title: String, hint: String, code: String, @ViewBuilder content: () -> Content) {
-        self.title = title; self.hint = hint; self.code = code; self.content = content()
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            content.frame(height: 250)
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(.headline, design: .rounded)).foregroundStyle(.white)
-                Spacer()
-                Text(hint).font(.caption).foregroundStyle(.white.opacity(0.5))
-            }
-            CodeView(code)
-        }
-    }
-}
-
-@MainActor
-func label(_ big: String, _ small: String) -> some View {
-    VStack(spacing: 6) {
-        Text(big).font(.system(size: 54, weight: .bold, design: .rounded))
-        Text(small).font(.system(.callout, design: .rounded)).opacity(0.8)
-    }
-    .foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
-}
-
-/// The vector signal a demo reacts to. On a Mac, tilt follows the pointer's
-/// offset from the center of the view.
-enum Source: String, CaseIterable, Identifiable {
-    case tilt = "Tilt", touch = "Touch", drag = "Drag"
-    var id: String { rawValue }
-    var signal: XeerpeVector {
-        switch self {
-        case .tilt: .tilt
-        case .touch: .touch
-        case .drag: .drag
-        }
-    }
-    var code: String { "." + rawValue.lowercased() }
-}
-
-// MARK: Catalog
-
-/// A button drawn by SwiftUI. Native AppKit/UIKit controls cannot be drawn
-/// inside a shader effect (they show as a placeholder), so content that goes
-/// under a reveal or a layer effect uses this instead.
-struct PillButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(.callout, design: .rounded).weight(.semibold)).foregroundStyle(.white)
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(.white.opacity(configuration.isPressed ? 0.35 : 0.22), in: Capsule())
-    }
-}
-
-// MARK: Window
-
-/// One tab as a page: the library's name, then the tab's sections.
+/// One tab as a page: its name and what it holds, then its sections, each
+/// with an id the sidebar can scroll to.
 @MainActor
 struct Sheet: View {
     let tab: Tab
     let start: Double
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("xeerpe").font(.system(size: 40, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                Text("Chainable effects for SwiftUI. Presets drawn by Metal.").foregroundStyle(.white.opacity(0.6))
+        VStack(alignment: .leading, spacing: 44) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("xeerpe · \(tab.group)").font(.system(.callout, design: .rounded).weight(.semibold)).foregroundStyle(.white.opacity(0.4))
+                Text(tab.rawValue).font(.system(size: 40, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text(tab.blurb).foregroundStyle(.white.opacity(0.6))
             }
-            tab.content(start: start)
+            ForEach(tab.sections(start: start)) { section in
+                section.view.id(section.id)
+            }
         }
         .padding(36)
-        .frame(width: 1000)
+        .frame(width: 1000, alignment: .leading)
         .background(ink)
         .environment(\.colorScheme, .dark)
     }
 }
 
-/// The live window: the tabs in a sidebar, the selected one scrolling beside it.
+/// The live window: the tabs in a sidebar, grouped, with the open tab's
+/// sections under it; the selected tab scrolls beside it and a section
+/// name scrolls to that section.
 @MainActor
 struct ShowcaseWindow: View {
     @State var tab: Tab
+    @State private var jump: String?
+
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Tab.allCases) { t in
-                    Button { tab = t } label: {
-                        Label(t.rawValue, systemImage: t.symbol).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(t == tab ? .white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                            .contentShape(Rectangle())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Tab.allCases) { t in
+                        // A group's name above its first tab.
+                        if Tab.allCases.first(where: { $0.group == t.group }) == t {
+                            Text(t.group.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.35))
+                                .padding(.horizontal, 12).padding(.top, t == Tab.allCases.first ? 0 : 14).padding(.bottom, 4)
+                        }
+                        Button { tab = t } label: {
+                            Label(t.rawValue, systemImage: t.symbol).frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(t == tab ? .white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(t == tab ? .white : .white.opacity(0.6))
+                        if t == tab {
+                            ForEach(t.sections(start: 0)) { section in
+                                Button { jump = section.id } label: {
+                                    Text(section.title).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.leading, 40).padding(.vertical, 4)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.white.opacity(0.5))
+                            }
+                            .padding(.bottom, 6)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(t == tab ? .white : .white.opacity(0.6))
-                    // Reference tabs sit apart from the use cases.
-                    if t == .brand { Divider().padding(.vertical, 8) }
                 }
-                Spacer()
+                .padding(.top, 52).padding(.horizontal, 10).padding(.bottom, 20)
             }
-            .padding(.top, 52).padding(.horizontal, 10)
-            .frame(width: 190)
+            .frame(width: 210)
             .background(Color(red: 0.06, green: 0.065, blue: 0.095))
-            ScrollView { Sheet(tab: tab, start: 0) }.id(tab).defaultScrollAnchor(.top)
+            ScrollViewReader { proxy in
+                ScrollView { Sheet(tab: tab, start: 0) }
+                    .id(tab)
+                    .defaultScrollAnchor(.top)
+                    .onChange(of: jump) { _, target in
+                        guard let target else { return }
+                        withAnimation(.easeInOut(duration: 0.45)) { proxy.scrollTo(target, anchor: .top) }
+                        jump = nil
+                    }
+            }
         }
         .background(ink)
         .environment(\.colorScheme, .dark)

@@ -124,3 +124,99 @@ private func maxDiff(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).map { abs(In
         }
     }
 }
+
+@Suite struct StorageMapTests {
+    @Test func categoriesFillInOrderThenFree() {
+        let b = StorageMap.blocks([3, 0, 2], capacity: 8)
+        #expect(b == [0, 0, 0, 2, 2, nil, nil, nil])
+    }
+
+    @Test func neverMoreBlocksThanCapacity() {
+        #expect(StorageMap.blocks([5, 5], capacity: 7) == [0, 0, 0, 0, 0, 1, 1])
+        #expect(StorageMap.blocks([-2, 1], capacity: 2) == [1, nil])
+        #expect(StorageMap.blocks([4], capacity: -1).isEmpty)
+    }
+
+    @Test func theShippedDiskFits() {
+        let total = StorageMap.categories.map(\.size).reduce(0, +)
+        #expect(total <= StorageMap.capacity)
+        #expect(StorageMap.blocks(StorageMap.categories.map(\.size), capacity: StorageMap.capacity).compactMap { $0 }.count == total)
+    }
+}
+
+@MainActor
+@Suite struct MixTests {
+    func steps(_ ids: String...) -> [Mix.Step] { ids.map { Mix.Step(Mix.atom($0)!) } }
+
+    @Test func atomsHaveUniqueNamesAndAlwaysBuild() {
+        #expect(Set(Mix.atoms.map(\.id)).count == Mix.atoms.count)
+        #expect(Set(Mix.atoms.map(\.group)).count >= 5)
+        for a in Mix.atoms {
+            for v in [0.0, 0.5, 1] { #expect(!a.make(v).effects.isEmpty, "\(a.id)") }
+        }
+    }
+
+    @Test func aChainIsItsStepsInOrder() {
+        let s = steps("noir", "chromatic", "bloom")
+        let names = Mix.chain(s).effects.map(\.name)
+        #expect(names == s.flatMap { $0.atom.make($0.amount).effects.map(\.name) })
+        #expect(Mix.chain([]).effects.isEmpty)
+    }
+
+    @Test func theCodeHasOneLinePerStep() {
+        let lines = Mix.code(steps("grain", "glow", "holo")).split(separator: "\n")
+        #expect(lines.count == 5)
+        #expect(lines.first == "view.xeerpe {" && lines.last == "}")
+        #expect(Mix.code([]).split(separator: "\n").count == 1)
+    }
+
+    /// A conflict inside the effects is reported on the steps that added them,
+    /// even when one step is a preset made of several effects.
+    @Test func conflictsPointAtSteps() {
+        #expect(Mix.conflicts(steps("glow", "glow")).map { [$0.first, $0.second] } == [[0, 1]])
+        #expect(Mix.conflicts(steps("noir", "holo", "grain")).map { [$0.first, $0.second] } == [[0, 2]])
+        #expect(Mix.conflicts(steps("grain", "holo", "bloom")).isEmpty)
+    }
+
+    @Test func shufflesAreSmallMixedAndClean() {
+        for seed in 0..<60 {
+            var rng = Mix.Seeded(seed: UInt64(seed))
+            let s = Mix.shuffle(using: &rng)
+            #expect((2...4).contains(s.count))
+            #expect(Set(s.map(\.atom.group)).count == s.count)
+            #expect(Mix.conflicts(s).isEmpty)
+        }
+    }
+
+    @Test func looksAreCleanAndHybridsJoinThem() {
+        #expect(Mix.looks.count >= 8)
+        for l in Mix.looks { #expect(Mix.conflicts(l.steps).isEmpty, "\(l.name)") }
+        // The second look wins where both draw the same thing; the rest of the first stays, in order.
+        for a in Mix.looks {
+            for b in Mix.looks where b.name != a.name {
+                let h = Mix.hybrid(a, b)
+                #expect(Mix.conflicts(h.steps).isEmpty, "\(a.name) + \(b.name)")
+                #expect(Array(h.steps.suffix(b.steps.count)).map(\.atom.id) == b.steps.map(\.atom.id))
+                let kept = h.steps.dropLast(b.steps.count).map(\.atom.id)
+                #expect(kept == a.steps.map(\.atom.id).filter { kept.contains($0) })
+                #expect(h.subject == a.subject)
+            }
+        }
+    }
+}
+
+@MainActor
+@Suite struct TabTests {
+    @Test func everyTabHasSectionsWithNamesTheSidebarCanJumpTo() {
+        let all = Tab.allCases.flatMap { $0.sections(start: 0).map(\.id) }
+        for t in Tab.allCases { #expect(!t.sections(start: 0).isEmpty, "\(t)") }
+        #expect(Set(all).count == all.count)
+    }
+
+    /// The sidebar names a group once, above its first tab, so a group's tabs must sit together.
+    @Test func groupsAreContiguous() {
+        let groups = Tab.allCases.map(\.group)
+        let runs = zip(groups, groups.dropFirst()).filter { $0 != $1 }.count + 1
+        #expect(runs == Set(groups).count)
+    }
+}

@@ -30,14 +30,6 @@ struct Phone<Content: View>: View {
 
 let panel = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
-@MainActor
-func caption(_ title: String, _ hint: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(.system(.title3, design: .rounded).bold()).foregroundStyle(.white)
-        Text(hint).font(.callout).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 /// A custom effect, written in place: a shake that dies out over the
 /// first second of the job's phase.
 @MainActor
@@ -95,5 +87,19 @@ func photo(height: Double = 170) -> some View {
     }
     .frame(height: height)
     .clipShape(tile)
+}
+
+let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+let ink = Color(red: 0.04, green: 0.045, blue: 0.07)
+
+/// A button drawn by SwiftUI. Native AppKit/UIKit controls cannot be drawn
+/// inside a shader effect (they show as a placeholder), so content that goes
+/// under a reveal or a layer effect uses this instead.
+struct PillButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(.callout, design: .rounded).weight(.semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(.white.opacity(configuration.isPressed ? 0.35 : 0.22), in: Capsule())
+    }
 }
 #endif

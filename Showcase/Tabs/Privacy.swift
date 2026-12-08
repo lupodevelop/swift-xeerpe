@@ -189,30 +189,26 @@ struct RetroScreens: View {
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading).frame(height: 96)
     }
 
-    private func step(_ view: some View, _ code: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) { view; CodeView(code) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             heading("Pixel, glitch, rain", "A contact hidden in blocks until the pointer is on it, an offline banner that glitches until the connection is back, a sign-in over digital rain that speeds up under the pointer.")
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 14) {
-                    step(contact().xeerpe { .pixelate(12) }, "contact.xeerpe { .pixelate(12) }")
-                    step(contact().xeerpe { .pixelate(.hover(from: 12, to: 1)) },
-                         "contact.xeerpe { .pixelate(.hover(from: 12, to: 1)) }")
+                    step("contact.xeerpe { .pixelate(12) }") { contact().xeerpe { .pixelate(12) } }
+                    step("contact.xeerpe { .pixelate(.hover(from: 12, to: 1)) }") { contact().xeerpe { .pixelate(.hover(from: 12, to: 1)) } }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    step(banner().xeerpe { .glitch() }, "banner.xeerpe { .glitch() }")
-                    step(VStack(alignment: .leading, spacing: 8) {
+                    step("banner.xeerpe { .glitch() }") { banner().xeerpe { .glitch() } }
+                    step("banner.xeerpe { if offline { .glitch(shift: 22) } }") {
                         banner().xeerpe { if offline { .glitch(shift: 22) } }
                         Button(offline ? "Reconnect" : "Drop connection") { offline.toggle() }.buttonStyle(PillButtonStyle())
-                    }, "banner.xeerpe { if offline { .glitch(shift: 22) } }")
+                    }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    step(terminal().xeerpe { .matrix(in: card) }, "terminal.xeerpe { .matrix(in: card) }")
-                    step(terminal().xeerpe { .matrix(speed: .hover(from: 1, to: 3), density: 0.6, in: card) },
-                         "terminal.xeerpe {\n    .matrix(speed: .hover(from: 1, to: 3), density: 0.6, in: card)\n}")
+                    step("terminal.xeerpe { .matrix(in: card) }") { terminal().xeerpe { .matrix(in: card) } }
+                    step("terminal.xeerpe {\n    .matrix(speed: .hover(from: 1, to: 3), density: 0.6, in: card)\n}") {
+                        terminal().xeerpe { .matrix(speed: .hover(from: 1, to: 3), density: 0.6, in: card) }
+                    }
                 }
             }
         }

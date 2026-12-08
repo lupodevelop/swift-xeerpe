@@ -2,8 +2,12 @@
 import SwiftUI
 import xeerpe
 
-// Money and cards: a wallet, card finishes, tickets, a gift sent with a job,
-// a tap-to-pay flow.
+// Money and cards: a wallet, card finishes, tickets, a gift sent with a
+// job, tap to cash, lift to pay, a payment swept from sending to sent and
+// a coupon that flies into the total.
+// Values that should glide between states go through small Animatable
+// views, so withAnimation interpolates them and every frame renders the
+// chain at the in-between value.
 
 @MainActor
 struct WalletPhone: View {
@@ -357,6 +361,238 @@ struct TicketDemo: View {
                 step("ticket.xeerpe { .tilt3D(.tilt, angle: 8) }") {
                     ticket(XeerpeChain { .holo().sparkle(density: 0.4) }).xeerpe { .tilt3D(.tilt, angle: 8) }
                 }
+            }
+        }
+    }
+}
+
+/// A payment confirmed by lifting the pay button: the higher it goes, the
+/// more light pools under it and the brighter the edges of the screen glow.
+@MainActor
+struct LiftToPay: View {
+    @State private var lift = snapshotProgress ?? 0
+    @State private var paid = false
+    private let reach: Double = 140
+    private let teal = Color(red: 0.2, green: 0.95, blue: 0.85)
+    private var glow: [Color] { [teal, Color(red: 0.3, green: 0.5, blue: 1), Color(red: 0.62, green: 0.4, blue: 1), .white] }
+
+    private var screen: some View {
+        VStack(spacing: 8) {
+            Spacer()
+            Circle().fill(Color(red: 0.95, green: 0.6, blue: 0.5).gradient).frame(width: 64, height: 64)
+                .overlay(Text("M").font(.system(.title, design: .rounded).bold()).foregroundStyle(.white))
+            Text(paid ? "Paid" : "Mia Rossi").font(.system(.headline, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                .contentTransition(.opacity)
+            Text("$48.00").font(.system(size: 56, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text("Dinner at Trattoria").font(.callout).foregroundStyle(.white.opacity(0.5))
+            Spacer()
+            ZStack {
+                // The light pooled under the button grows and brightens as it rises.
+                Ellipse().fill(teal)
+                    .frame(width: 120 + 90 * lift, height: 26 + 20 * lift)
+                    .blur(radius: 18)
+                    .opacity(0.25 + 0.75 * lift)
+                    .offset(y: 30)
+                Label(paid ? "Sent" : "Lift to pay", systemImage: paid ? "checkmark" : "arrow.up")
+                    .font(.system(.headline, design: .rounded)).foregroundStyle(.black)
+                    .padding(.horizontal, 26).padding(.vertical, 14)
+                    .background(Capsule().fill(.white))
+                    .xeerpe { .glow(teal, radius: 4 + 22 * lift) }
+                    .offset(y: -lift * reach)
+                    .gesture(DragGesture()
+                        .onChanged { v in if !paid { lift = min(max(-v.translation.height / reach, 0), 1) } }
+                        .onEnded { _ in release() })
+            }
+            .padding(.bottom, 54)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.05))
+        .xeerpe {
+            // Only while lifted: at rest the glow would run frames to draw nothing.
+            if lift > 0 { .edgeGlow(glow, intensity: lift, width: 4, in: RoundedRectangle(cornerRadius: 46, style: .continuous)) }
+        }
+    }
+
+    private func release() {
+        guard !paid else { return }
+        if lift > 0.9 {
+            paid = true
+            withAnimation(.easeOut(duration: 0.3)) { lift = 1 }
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(.easeInOut(duration: 0.8)) { lift = 0 }
+                try? await Task.sleep(for: .seconds(1.2))
+                paid = false
+            }
+        } else {
+            withAnimation(.spring(duration: 0.4)) { lift = 0 }
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 28) {
+            Phone { screen }
+            VStack(alignment: .leading, spacing: 14) {
+                heading("Lift to pay", "Drag the button up. Light pools under it and the screen's edges glow with how far it is lifted; let go past the top to pay, anywhere lower and it drops back.")
+                CodeView("""
+                screen.xeerpe {
+                    if lift > 0 { .edgeGlow(colors, intensity: lift, width: 4) }
+                }
+                button.xeerpe { .glow(teal, radius: 4 + 22 * lift) }
+                    .offset(y: -lift * 140)
+                """)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// `content(sent)` under a fringe wave at `progress`; it shows the sent
+/// state once the band has crossed the middle.
+@MainActor
+private struct Swept<Content: View>: View, Animatable {
+    var progress: Double
+    let tint: Color
+    let content: (Bool) -> Content
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        content(progress > 0.5).xeerpe { .fringeWave(progress: progress, width: 0.22, amount: 12, tint: tint) }
+    }
+}
+
+/// A transfer and a notification that turn from sending to sent as a band
+/// of blurred, color-split light crosses them.
+@MainActor
+struct SendingWave: View {
+    @State private var progress = snapshotProgress ?? 0
+    private let green = Color(red: 0.35, green: 1, blue: 0.55)
+
+    private func row(_ k: String, _ v: String) -> some View {
+        HStack { Text(k).foregroundStyle(.white.opacity(0.45)); Spacer(); Text(v).foregroundStyle(.white) }.font(.callout)
+    }
+
+    private func transfer(_ sent: Bool) -> some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle().fill(sent ? Color(red: 0.2, green: 0.75, blue: 0.35) : Color(red: 0.95, green: 0.7, blue: 0.55)).frame(width: 46, height: 46)
+                Image(systemName: sent ? "checkmark" : "person.fill").font(.headline).foregroundStyle(.white)
+            }
+            Text(sent ? "Sent to Maya Chen" : "Sending to Maya Chen").font(.callout).foregroundStyle(.white.opacity(0.6))
+            Text("$1,250.00").font(.system(size: 34, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            VStack(spacing: 10) {
+                row("From", "Everyday ·· 4821")
+                row(sent ? "Arrived" : "Arrives", sent ? "9:41 AM" : "In seconds")
+                row("Fee", "Free")
+            }
+            .padding(14)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
+            Text(sent ? "Done" : "Confirm").font(.system(.headline, design: .rounded)).foregroundStyle(.black)
+                .frame(maxWidth: .infinity).padding(.vertical, 12).background(.white, in: Capsule())
+        }
+        .padding(20)
+        .frame(width: 300)
+        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func toast(_ sent: Bool) -> some View {
+        HStack(spacing: 14) {
+            Circle().fill(Color(red: 0.16, green: 0.45, blue: 0.85)).frame(width: 40, height: 40)
+                .overlay(Image(systemName: sent ? "checkmark" : "dollarsign").font(.headline).foregroundStyle(.white))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sent ? "Sent 11.054 USDC" : "Sending 11.054 USDC").font(.headline).foregroundStyle(.white)
+                Text("To HTjz…sUjs").font(.callout).foregroundStyle(.white.opacity(0.5))
+            }
+            Spacer()
+        }
+        .padding(14)
+        .frame(width: 300)
+        .background(Color(white: 0.12), in: Capsule())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Sending to sent", "Press Confirm: a band of soft blur and split color sweeps each card, and the state behind it changes as it passes.")
+            HStack(alignment: .top, spacing: 28) {
+                Swept(progress: progress, tint: green) { transfer($0) }
+                VStack(alignment: .leading, spacing: 18) {
+                    Swept(progress: progress, tint: Color(red: 0.4, green: 0.7, blue: 1)) { toast($0) }
+                    Button(progress > 0.5 ? "Reset" : "Confirm") {
+                        if progress > 0.5 { progress = 0 } else { withAnimation(.easeInOut(duration: 1.4)) { progress = 1 } }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    CodeView("""
+                    card.xeerpe {
+                        .fringeWave(progress: progress, width: 0.22, amount: 12, tint: green)
+                    }
+                    withAnimation(.easeInOut(duration: 1.4)) { progress = 1 }
+                    """)
+                }
+            }
+        }
+    }
+}
+
+/// A coupon that turns to sparkles which fly into the order total, where
+/// the discount lands.
+@MainActor
+struct CouponDemo: View {
+    @State private var applied = snapshotProgress ?? 0
+    private let sparkle: [Color] = [.white, Color(red: 1, green: 0.85, blue: 0.5), Color(red: 0.8, green: 0.6, blue: 1), Color(red: 0.5, green: 0.9, blue: 1)]
+
+    private var coupon: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "ticket.fill").font(.title2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("SPRING10").font(.system(.headline, design: .monospaced))
+                Text("10% off your order").font(.caption).opacity(0.8)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(width: 230, alignment: .leading)
+        .background(LinearGradient(colors: [Color(red: 0.55, green: 0.35, blue: 1), Color(red: 1, green: 0.45, blue: 0.7), Color(red: 1, green: 0.7, blue: 0.4)],
+                                   startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var total: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            Text("Total").font(.callout).foregroundStyle(.white.opacity(0.5))
+            Text(applied > 0.9 ? "$63.00" : "$70.00").font(.system(size: 38, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                .contentTransition(.numericText())
+            Text("−$7.00 coupon").font(.callout.weight(.semibold)).foregroundStyle(Color(red: 0.5, green: 1, blue: 0.7))
+                .xeerpe(animating: applied) { p in .transferTarget(progress: p) }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Coupon", "Apply the coupon: it breaks into sparkles that curve into the total, where the discount forms.")
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack(alignment: .bottom) {
+                        coupon.xeerpe(animating: applied) { p in .transferSource(progress: p) }
+                        Spacer()
+                        total
+                    }
+                    .padding(24)
+                    .frame(width: 520)
+                    .background(Color(white: 0.07), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .xeerpe(animating: applied) { p in .transfer(progress: p, colors: sparkle, count: 320, arc: 0.35) }
+                    Button(applied > 0.5 ? "Remove" : "Apply coupon") {
+                        withAnimation(.easeInOut(duration: applied > 0.5 ? 0.6 : 1.6)) { applied = applied > 0.5 ? 0 : 1 }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                }
+                CodeView("""
+                coupon.xeerpe(animating: applied) { p in .transferSource(progress: p) }
+                discount.xeerpe(animating: applied) { p in .transferTarget(progress: p) }
+                order.xeerpe(animating: applied) { p in .transfer(progress: p, arc: 0.35) }
+                """)
             }
         }
     }

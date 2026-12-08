@@ -102,4 +102,19 @@ struct CatalogBrowser: View {
         }
     }
 }
+
+/// The vector signal a demo reacts to. On a Mac, tilt follows the pointer's
+/// offset from the center of the view.
+enum Source: String, CaseIterable, Identifiable {
+    case tilt = "Tilt", touch = "Touch", drag = "Drag"
+    var id: String { rawValue }
+    var signal: XeerpeVector {
+        switch self {
+        case .tilt: .tilt
+        case .touch: .touch
+        case .drag: .drag
+        }
+    }
+    var code: String { "." + rawValue.lowercased() }
+}
 #endif

@@ -3,8 +3,12 @@ import SwiftUI
 import AppKit
 import xeerpe
 
-// Progress and state: loading, a job with phases, a volume limit, pulses,
-// smoke and sparks.
+// Progress and state: loading, a job with phases, an upload whose
+// preview sharpens as it arrives, a storage map, status orbs and a phone
+// pairing with a car.
+// Values that should glide between states go through small Animatable
+// views, so withAnimation interpolates them and every frame renders the
+// chain at the in-between value.
 
 @MainActor
 struct LoadingFeed: View {
@@ -40,92 +44,6 @@ struct LoadingFeed: View {
 
                 withAnimation { isLoading = false }
                 """)
-            }
-        }
-    }
-}
-
-@MainActor
-struct HeartView: View {
-    @Binding var bpm: Double
-    var body: some View {
-        // The rate is a signal: the slider, plus 12 while the pointer is on the card.
-        let rate = XeerpeValue.binding($bpm) + .hover(from: 0, to: 10)
-        let beat = XeerpeValue.beat(rate)
-        Image(systemName: "heart.fill").font(.system(size: 110))
-            .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.35, blue: 0.5), Color(red: 0.8, green: 0.05, blue: 0.25)],
-                                            startPoint: .top, endPoint: .bottom))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .xeerpe {
-                .scale(beat.mapped(to: 1, 1.07))
-                .bloom(radius: beat.mapped(to: 12, 30), intensity: beat.mapped(to: 0.35, 0.85))
-                .feedback(.impact(weight: .light), on: .beat(rate))
-            }
-    }
-}
-
-@MainActor
-struct RateLabel: View {
-    @Binding var bpm: Double
-    var body: some View {
-        HStack {
-            Slider(value: $bpm, in: 40...180)
-            Text("\(Int(bpm)) bpm").monospacedDigit().foregroundStyle(.white.opacity(0.7)).frame(width: 70)
-        }
-    }
-}
-
-@MainActor
-struct PulseAndLight: View {
-    @State private var bpm = 54.0
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            heading("Pulse and light", "A heart that beats at any rate signal, with a bloom of itself. A screen edge that lights up while you hold it.")
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HeartView(bpm: $bpm)
-                        .frame(height: 260)
-                        .background(card.fill(RadialGradient(colors: [Color(red: 0.25, green: 0.03, blue: 0.08), Color(white: 0.04)],
-                                                             center: .center, startRadius: 10, endRadius: 260)))
-                        .clipShape(card)
-                    RateLabel(bpm: $bpm)
-                    CodeView("""
-                    let rate = XeerpeValue.binding($bpm) + .hover(from: 0, to: 10)
-                    let beat = XeerpeValue.beat(rate)
-                    heart.xeerpe {
-                        .scale(beat.mapped(to: 1, 1.07))
-                        .bloom(radius: beat.mapped(to: 12, 30))
-                        .feedback(.impact(weight: .light), on: .beat(rate))
-                    }
-                    """)
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    Phone {
-                        VStack(spacing: 14) {
-                            Spacer()
-                            Image(systemName: "waveform").font(.system(size: 40)).foregroundStyle(.white.opacity(0.9))
-                                .xeerpe { .scale(XeerpeValue.press(from: 1, to: 1.25)) }
-                            Text("Hold to talk").font(.system(.title3, design: .rounded).weight(.semibold)).foregroundStyle(.white)
-                            Text("Hover lights the edge, holding turns it on.").font(.callout).foregroundStyle(.white.opacity(0.6))
-                            Spacer()
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(red: 0.02, green: 0.02, blue: 0.05))
-                        .xeerpe {
-                            .edgeGlow(intensity: .max(.hover(from: 0, to: 0.35), .press(from: 0, to: 1)),
-                                      width: 6, in: RoundedRectangle(cornerRadius: 46, style: .continuous))
-                            .feedback(.levelChange, sound: .pop, on: .press)
-                        }
-                    }
-                    CodeView("""
-                    screen.xeerpe {
-                        .edgeGlow(intensity: .max(.hover(from: 0, to: 0.35),
-                                                  .press(from: 0, to: 1)))
-                        .feedback(.levelChange, sound: .pop, on: .press)
-                    }
-                    """)
-                }
-                .frame(width: 300)
             }
         }
     }
@@ -213,109 +131,369 @@ struct ExportDemo: View {
     }
 }
 
+/// A photo preview that starts as large dithered blocks and sharpens to
+/// the photo as `progress` reaches 1, over a segmented bar.
 @MainActor
-struct SmokeSparksDemo: View {
-    private func like() -> some View {
-        Image(systemName: "heart.fill").font(.system(size: 56)).foregroundStyle(.pink)
-            .frame(maxWidth: .infinity).frame(height: 130)
-    }
+private struct UploadCard: View, Animatable {
+    var progress: Double
 
-    private func engine() -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cpu").font(.system(size: 40))
-            VStack(alignment: .leading) { Text("GPU 94 °C").font(.headline); Text("Throttling").font(.callout).opacity(0.8) }
-            Spacer()
-        }
-        .foregroundStyle(.white).padding(16).frame(height: 90)
-        .background(tile.fill(Color(red: 0.55, green: 0.15, blue: 0.1)))
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
     }
 
     var body: some View {
+        let cell = 1 + 15 * (1 - progress)
+        let segments = 36, filled = Double(segments) * progress
+        VStack(alignment: .leading, spacing: 12) {
+            photo(height: 220)
+                .xeerpe {
+                    .pixelate(cell)
+                    if progress < 1 { .colorDither(levels: 4, pixel: cell) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            HStack {
+                Text("studio-shoot-04.jpg").font(.system(.body, design: .monospaced).weight(.semibold))
+                Spacer()
+                Text(progress < 1 ? "2.0 MB/s · \(Int((1 - progress) * 4) + 1) s left" : "Uploaded").foregroundStyle(.black.opacity(0.5))
+            }
+            Text(String(format: "%.1f of 8.4 MB", 8.4 * progress)).font(.callout).foregroundStyle(.black.opacity(0.5))
+            HStack(spacing: 2) {
+                ForEach(0..<segments, id: \.self) { i in
+                    // The segment being filled shows how far it is by its opacity.
+                    Rectangle().fill(.black.opacity(0.1 + 0.75 * min(max(filled - Double(i), 0), 1))).frame(height: 8)
+                }
+            }
+        }
+        .foregroundStyle(.black)
+        .padding(16)
+        .frame(width: 440)
+        .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+@MainActor
+struct UploadPreview: View {
+    @State private var progress = snapshotProgress ?? 0
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            heading("Smoke and sparks", "Sparks burst where you tap; smoke rises from an overheated card. Both stack in one chain.")
-            HStack(alignment: .top, spacing: 14) {
-                step("like.xeerpe { .sparks() }") { like().xeerpe { .sparks() } }
-                step("card.xeerpe { .smoke() }") { engine().xeerpe { .smoke() }.padding(.top, 90) }
-                step("card.xeerpe {\n    .smoke(.hover(from: 0.4, to: 1))\n    .sparks(.orange)\n}") {
-                    engine().xeerpe { .smoke(.hover(from: 0.4, to: 1)).sparks(.orange) }.padding(.top, 90)
+            heading("Upload", "The preview arrives in big dithered blocks that shrink to the photo as the upload goes. Press Upload.")
+            HStack(alignment: .top, spacing: 28) {
+                UploadCard(progress: progress)
+                VStack(alignment: .leading, spacing: 14) {
+                    Button(progress > 0 ? "Again" : "Upload") {
+                        progress = 0
+                        withAnimation(.linear(duration: 4)) { progress = 1 }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    CodeView("""
+                    let cell = 1 + 15 * (1 - progress)
+                    photo.xeerpe {
+                        .pixelate(cell)
+                        if progress < 1 { .colorDither(levels: 4, pixel: cell) }
+                    }
+                    """)
                 }
             }
         }
     }
 }
 
-@MainActor
-struct GenieDemo: View {
-    @State private var p = snapshotProgress ?? 0
-    @State private var shown = true
+/// What fills a disk, one block a gigabyte, in the order categories are listed.
+enum StorageMap {
+    struct Category: Identifiable {
+        let id: String
+        let size: Int
+        let color: Color
+        let clearable: Bool
+    }
 
-    private func doc() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Q3 report.pdf").font(.headline)
-            ForEach(0..<4) { i in RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.25)).frame(height: 8).padding(.trailing, CGFloat(i * 30)) }
+    static let categories = [
+        Category(id: "Apps", size: 62, color: Color(red: 0.35, green: 0.55, blue: 1), clearable: false),
+        Category(id: "Photos", size: 48, color: Color(red: 1, green: 0.55, blue: 0.3), clearable: false),
+        Category(id: "System", size: 30, color: Color(white: 0.55), clearable: false),
+        Category(id: "Caches", size: 26, color: Color(red: 0.75, green: 0.45, blue: 1), clearable: true),
+        Category(id: "Trash", size: 18, color: Color(red: 1, green: 0.35, blue: 0.45), clearable: true),
+    ]
+    static let capacity = 256
+
+    /// The index in `sizes` of the category each block belongs to, filled
+    /// in order; nil for free blocks. At most `capacity` blocks.
+    static func blocks(_ sizes: [Int], capacity: Int) -> [Int?] {
+        var out: [Int?] = []
+        for (i, s) in sizes.enumerated() { out += Array(repeating: i, count: max(s, 0)) }
+        out = Array(out.prefix(max(capacity, 0)))
+        return out + Array(repeating: nil, count: max(capacity - out.count, 0))
+    }
+}
+
+/// A storage cleaner: the disk as a grid of blocks colored by what fills
+/// them. The pointer on a block or a legend row picks out its category;
+/// clearing caches or the trash dissolves their blocks and the used total
+/// counts down.
+@MainActor
+struct StorageScanner: View {
+    @State private var left = StorageMap.categories.map { _ in 1.0 }
+    @State private var focus: Int?
+    private let columns = 32, cell: CGFloat = 22, gap: CGFloat = 4
+    private let map = StorageMap.blocks(StorageMap.categories.map(\.size), capacity: StorageMap.capacity)
+
+    private var used: Int {
+        zip(StorageMap.categories, left).reduce(0) { $0 + Int((Double($1.0.size) * $1.1).rounded()) }
+    }
+
+    private func origin(_ i: Int) -> CGPoint {
+        CGPoint(x: CGFloat(i % columns) * (cell + gap), y: CGFloat(i / columns) * (cell + gap))
+    }
+
+    /// The blocks of category `k`, as one layer, so it dissolves as a whole.
+    private func layer(_ k: Int?) -> some View {
+        Canvas { c, _ in
+            for (i, owner) in map.enumerated() where owner == k {
+                let r = CGRect(origin: origin(i), size: CGSize(width: cell, height: cell))
+                if let k {
+                    c.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(StorageMap.categories[k].color))
+                } else {
+                    c.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 5), with: .color(.white.opacity(0.12)))
+                }
+            }
         }
-        .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading).frame(height: 150, alignment: .top)
-        .background(tile.fill(Color(red: 0.15, green: 0.3, blue: 0.6)))
+    }
+
+    private var grid: some View {
+        let rows = (StorageMap.capacity + columns - 1) / columns
+        return ZStack {
+            // Every block is outlined underneath, so cleared ones read as free.
+            Canvas { c, _ in
+                for i in 0..<StorageMap.capacity {
+                    c.stroke(Path(roundedRect: CGRect(origin: origin(i), size: CGSize(width: cell, height: cell)).insetBy(dx: 0.5, dy: 0.5), cornerRadius: 5),
+                             with: .color(.white.opacity(0.12)))
+                }
+            }
+            ForEach(StorageMap.categories.indices, id: \.self) { k in
+                layer(k)
+                    .opacity(focus == nil || focus == k ? 1 : 0.25)
+                    .xeerpe { .reveal(.dust(angle: 90, grain: 0.8), progress: .binding($left[k]), glow: StorageMap.categories[k].color) }
+            }
+        }
+        .frame(width: CGFloat(columns) * (cell + gap) - gap, height: CGFloat(rows) * (cell + gap) - gap)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let p):
+                let col = Int(p.x / (cell + gap)), row = Int(p.y / (cell + gap))
+                let i = row * columns + col
+                focus = col < columns && map.indices.contains(i) ? map[i].flatMap { left[$0] > 0.5 ? $0 : nil } : nil
+            case .ended: focus = nil
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: focus)
+    }
+
+    private func clear(_ k: Int) {
+        withAnimation(.easeInOut(duration: 1.6)) { left[k] = 0 }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            heading("Genie", "A window that pours into the dock, as an effect driven by a binding or as a transition.")
-            HStack(alignment: .top, spacing: 14) {
-                step("doc.xeerpe { .genie(progress: .binding($p), to: UnitPoint(x: 0.8, y: 1)) }") {
-                    VStack(spacing: 8) {
-                        doc().xeerpe { .genie(progress: .binding($p), to: UnitPoint(x: 0.8, y: 1)) }
-                        HStack {
-                            Button(p > 0.5 ? "Restore" : "Minimize") { withAnimation(.easeInOut(duration: 0.8)) { p = p > 0.5 ? 0 : 1 } }
-                                .buttonStyle(PillButtonStyle())
-                            Slider(value: $p, in: 0...1)
+            heading("Storage", "Each block is a gigabyte. Point at a block or a row to pick out its category; clear the caches or empty the trash and their blocks dissolve.")
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(used)").font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText(value: Double(used)))
+                    Text("of \(StorageMap.capacity) GB used").foregroundStyle(.white.opacity(0.55))
+                    Spacer()
+                    Button("Reset") { withAnimation(.easeInOut(duration: 1)) { left = left.map { _ in 1 } } }.buttonStyle(PillButtonStyle())
+                }
+                .foregroundStyle(.white)
+                grid
+                HStack(spacing: 10) {
+                    ForEach(StorageMap.categories.indices, id: \.self) { k in
+                        let c = StorageMap.categories[k]
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 3).fill(c.color).frame(width: 12, height: 12)
+                            Text(c.id).foregroundStyle(.white)
+                            Text("\(Int((Double(c.size) * left[k]).rounded())) GB").foregroundStyle(.white.opacity(0.5)).monospacedDigit()
+                            if c.clearable {
+                                Button(c.id == "Trash" ? "Empty" : "Clear") { clear(k) }
+                                    .buttonStyle(PillButtonStyle()).disabled(left[k] < 0.5)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(.white.opacity(focus == k ? 0.12 : 0.05), in: Capsule())
+                        .onHover { focus = $0 ? k : nil }
+                    }
+                }
+                .font(.callout)
+            }
+            .padding(24)
+            .background(Color(white: 0.04), in: tile)
+            CodeView("""
+            blocks(of: category).xeerpe {
+                .reveal(.dust(angle: 90, grain: 0.8), progress: .binding($left[k]), glow: category.color)
+            }
+            withAnimation(.easeInOut(duration: 1.6)) { left[k] = 0 }
+            """)
+        }
+    }
+}
+
+/// A dotted sphere whose shading, ripple and hem glide when they change.
+@MainActor
+struct DotOrb: View, Animatable {
+    var shade: Double, ripple: Double, drape: Double
+
+    nonisolated var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(shade, AnimatablePair(ripple, drape)) }
+        set { shade = newValue.first; ripple = newValue.second.first; drape = newValue.second.second }
+    }
+
+    var body: some View {
+        Color.clear.xeerpe { .dotSphere(count: 1100, shade: shade, ripple: ripple, drape: drape) }
+    }
+}
+
+/// Three orbs for one status, each telling it with a different move.
+@MainActor
+struct StatusOrbs: View {
+    private enum Status: String, CaseIterable { case idle = "Idle", searching = "Searching", done = "Done" }
+    @State private var status = Status.idle
+
+    private func values(_ orb: Int) -> (Double, Double, Double) {
+        switch (orb, status) {
+        case (0, .idle): (0.3, 0, 0)
+        case (0, .searching): (0.55, 0, 0)
+        case (1, .idle): (0.15, 0.15, 0)
+        case (1, .searching): (0.15, 1, 0)
+        case (2, .idle): (0.15, 0, 0.6)
+        case (2, .searching): (0.15, 0.3, 1)
+        default: (0, 0, 0)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Status orbs", "Three dotted spheres for idle, searching and done: the moon's light turns, the ripple swells, the drape lifts its hem. Click to move to the next state.")
+            VStack(spacing: 22) {
+                HStack(spacing: 40) {
+                    ForEach(0..<3) { i in
+                        let v = values(i)
+                        VStack(spacing: 14) {
+                            DotOrb(shade: v.0, ripple: v.1, drape: v.2).frame(width: 150, height: 150)
+                            Text(["Moon", "Ripple", "Drape"][i]).font(.callout).foregroundStyle(.white.opacity(0.45))
                         }
                     }
                 }
-                step("if shown { doc.transition(.xeerpeGenie(to: .bottom)) }") {
-                    VStack(spacing: 8) {
-                        ZStack { if shown { doc().transition(.xeerpeGenie(to: .bottom)) } }.frame(height: 150)
-                        Button(shown ? "Remove" : "Insert") { withAnimation(.easeInOut(duration: 0.8)) { shown.toggle() } }
-                            .buttonStyle(PillButtonStyle())
-                    }
-                }
+                Text(status.rawValue).font(.system(.title2, design: .rounded).weight(.medium)).foregroundStyle(.white)
+                    .contentTransition(.opacity)
             }
+            .frame(maxWidth: .infinity)
+            .padding(28)
+            .background(Color(white: 0.06), in: tile)
+            .contentShape(tile)
+            .onTapGesture {
+                let all = Status.allCases
+                withAnimation(.easeInOut(duration: 1.2)) { status = all[(all.firstIndex(of: status)! + 1) % all.count] }
+            }
+            CodeView("""
+            Color.clear.xeerpe {
+                .dotSphere(count: 1100, shade: shade, ripple: ripple, drape: drape)
+            }
+            """)
         }
     }
 }
 
+/// A phone looking for a car key: a tunnel of dots whose far end follows
+/// the pointer, turning green and slowing down once paired.
 @MainActor
-struct VolumeLimit: View {
-    @State private var volume = 0.5
-
-    private func meter() -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: volume > 0.85 ? "speaker.wave.3.fill" : "speaker.wave.2.fill").font(.title2)
-            GeometryReader { g in
-                Capsule().fill(.white.opacity(0.15))
-                    .overlay(alignment: .leading) { Capsule().fill(volume > 0.85 ? Color.orange : .white).frame(width: g.size.width * volume) }
-            }
-            .frame(height: 8)
-        }
-        .foregroundStyle(.white).padding(18).frame(height: 70)
-        .background(Color(white: 0.12), in: tile)
-    }
+struct PairingTunnel: View {
+    @State private var paired = false
+    private let searching: [Color] = [Color(red: 1, green: 0.35, blue: 0.55), Color(red: 0.55, green: 0.45, blue: 1), Color(red: 0.4, green: 0.75, blue: 1)]
+    private let found: [Color] = [Color(red: 0.35, green: 1, blue: 0.6), Color(red: 0.6, green: 1, blue: 0.85)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            heading("Volume limit", "The bar glows brighter as the volume rises. Past 85% a haptic and a sound fire once, as it crosses the limit, not on every move.")
-            HStack(alignment: .top, spacing: 14) {
-                step("bar.xeerpe { .glow(.orange, radius: .binding($volume).mapped(to: 0, 14)) }") {
-                    meter().xeerpe { .glow(.orange, radius: .binding($volume).mapped(to: 0, 14)) }
-                }
-                step("bar.xeerpe {\n    .glow(.orange, radius: .binding($volume).mapped(to: 0, 14))\n    .feedback(.warning, sound: .pop, on: .crossing(.binding($volume), above: 0.85))\n}") {
-                    meter().xeerpe {
-                        .glow(.orange, radius: .binding($volume).mapped(to: 0, 14))
-                        .feedback(.warning, sound: .pop, on: .crossing(.binding($volume), above: 0.85))
+            heading("Pairing", "A tunnel of dots draws the eye into the phone; its far end follows the pointer. Tap to pair.")
+            HStack(alignment: .top, spacing: 28) {
+                RoundedRectangle(cornerRadius: 40, style: .continuous).fill(.black)
+                    .xeerpe { .dotTunnel(colors: paired ? found : searching, focus: .tilt, speed: paired ? 0.4 : 1) }
+                    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+                    .overlay {
+                        VStack(spacing: 8) {
+                            Image(systemName: paired ? "checkmark" : "car.side.fill").font(.system(size: 26, weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
+                            Text(paired ? "Car paired" : "Hold near your car").font(.system(.headline, design: .rounded))
+                            Text(paired ? "Your phone is now a key" : "Looking for the reader…").font(.caption).opacity(0.6)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.vertical, 18).padding(.horizontal, 22)
+                        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 18))
                     }
+                    .frame(width: 260, height: 460)
+                    .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).stroke(.white.opacity(0.12)))
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation { paired.toggle() } }
+                CodeView("""
+                screen.xeerpe {
+                    .dotTunnel(colors: paired ? found : searching,
+                               focus: .tilt,
+                               speed: paired ? 0.4 : 1)
                 }
+                """)
             }
-            Slider(value: $volume).frame(width: 320)
+        }
+    }
+}
+/// An assistant's loader: one dotted orb whose look follows the state
+/// picked in the segmented control.
+struct ThinkingOrb: View {
+    private let states = ["Idle", "Thinking", "Building", "Done"]
+    @State private var state = 1
+    @State private var shade = 0.0
+    @State private var ripple = 1.0
+    @State private var drape = 0.0
+    @State private var core = 0.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Thinking orb", "Switch the state: the orb's dots ripple while it thinks, drape while it builds, and fill into a solid red core when it is done. The three values animate together.")
+            HStack(alignment: .top, spacing: 28) {
+                VStack(spacing: 22) {
+                    Text(state == 3 ? "DONE" : states[state].uppercased() + "…").font(.system(.caption, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                    ZStack {
+                        Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.25, blue: 0.2), Color(red: 1, green: 0.55, blue: 0.4).opacity(0)], center: .center, startRadius: 4, endRadius: 70))
+                            .frame(width: 150, height: 150)
+                            .scaleEffect(0.3 + 0.7 * core).opacity(core)
+                        Color.clear.frame(width: 190, height: 190)
+                            .xeerpe(animating: AnimatablePair(AnimatablePair(shade, ripple), drape)) { v in
+                                .dotSphere(Color(red: 0.95, green: 0.35, blue: 0.3), count: 700, shade: v.first.first, ripple: v.first.second, drape: v.second)
+                                .glow(Color(red: 1, green: 0.5, blue: 0.35), radius: 10)
+                            }
+                    }
+                    Picker("", selection: $state) { ForEach(states.indices, id: \.self) { Text(states[$0]).tag($0) } }
+                        .pickerStyle(.segmented).frame(width: 300)
+                        .onChange(of: state) { _, s in
+                            withAnimation(.easeInOut(duration: 0.8)) {
+                                ripple = s == 1 ? 1 : 0
+                                drape = s == 2 ? 1 : 0
+                                shade = s == 3 ? 1 : 0
+                                core = s == 3 ? 1 : 0
+                            }
+                        }
+                }
+                .padding(24)
+                .frame(width: 400)
+                .background(Color(white: 0.05), in: panel)
+                .overlay(panel.stroke(.white.opacity(0.08)))
+                CodeView("""
+                orb.xeerpe(animating: AnimatablePair(AnimatablePair(shade, ripple), drape)) { v in
+                    .dotSphere(.red, shade: v.first.first,
+                               ripple: v.first.second, drape: v.second)
+                    .glow(.orange, radius: 10)
+                }
+                """)
+            }
         }
     }
 }

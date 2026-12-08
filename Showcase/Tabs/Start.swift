@@ -2,102 +2,9 @@
 import SwiftUI
 import xeerpe
 
-// How a chain works: one effect per tile, then whole screens built from them,
-// then an effect written with the app's own Metal shader.
-
-@MainActor
-private func hudLabel(_ text: String, _ color: Color) -> some View {
-    HStack(spacing: 5) {
-        Circle().fill(color).frame(width: 7, height: 7)
-        Text(text).font(.system(.caption2, design: .monospaced).weight(.bold))
-    }
-    .foregroundStyle(.white.opacity(0.9)).padding(10)
-}
-
-@MainActor
-struct DeviceScreens: View {
-    /// An old desktop window: title bar, an icon and a line of text.
-    private func window() -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                Rectangle().fill(.black).frame(width: 10, height: 10)
-                Spacer()
-                Text("Untitled").font(.system(.caption, design: .monospaced).weight(.bold))
-                Spacer()
-            }
-            .padding(.horizontal, 8).frame(height: 22).background(Color(white: 0.85))
-            HStack(spacing: 14) {
-                Image(systemName: "photo.artframe").font(.system(size: 50))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Welcome").font(.system(.title3, design: .serif).bold())
-                    Text("Dithered in two tones.").font(.caption)
-                }
-            }
-            .foregroundStyle(.black).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(LinearGradient(colors: [.white, Color(white: 0.55)], startPoint: .top, endPoint: .bottom))
-        }
-        .frame(height: 170).clipShape(tile)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            heading("Screens", "The same photo through a scope, a heat camera and a terminal; a window in 1-bit. The labels sit outside the chain, so they stay sharp. These four looks are showcase recipes written with the public API: copy them into your app.")
-            HStack(alignment: .top, spacing: 14) {
-                step("photo.xeerpe(.nightVision())") {
-                    photo().xeerpe(.nightVision()).clipShape(tile).overlay(alignment: .topLeading) { hudLabel("REC  CAM 02", .red) }
-                }
-                step("photo.xeerpe(.thermal())") {
-                    photo().xeerpe(.thermal()).clipShape(tile).overlay(alignment: .topTrailing) { hudLabel("38.4 °C", .orange) }
-                }
-                step("photo.xeerpe(.terminal())") { photo().xeerpe(.terminal()) }
-            }
-            HStack(alignment: .top, spacing: 14) {
-                step("window.xeerpe(.oneBit())") { window().xeerpe(.oneBit()) }
-                step("photo.xeerpe { .ascii(cell: 7, colored: true) }") { photo().xeerpe { .ascii(cell: 7, colored: true) } }
-                step("photo.xeerpe(.oneBit(pixel: 3)\n    .adding { .scanlines(spacing: 3, intensity: 0.2) })") {
-                    photo().xeerpe(.oneBit(pixel: 3).adding { .scanlines(spacing: 3, intensity: 0.2) })
-                }
-            }
-        }
-    }
-}
-
-@MainActor
-struct CRTDemo: View {
-    private func screen() -> some View {
-        VStack(spacing: 6) {
-            Text("HIGH SCORE").font(.system(.caption, design: .monospaced)).opacity(0.7)
-            Text("028 450").font(.system(size: 34, weight: .heavy, design: .monospaced))
-            HStack(spacing: 10) {
-                Image(systemName: "gamecontroller.fill")
-                Text("PRESS START").font(.system(.callout, design: .monospaced))
-            }
-            .foregroundStyle(Color(red: 1, green: 0.8, blue: 0.2))
-        }
-        .foregroundStyle(Color(red: 0.4, green: 1, blue: 0.7))
-        .frame(maxWidth: .infinity).frame(height: 150)
-        .background(LinearGradient(colors: [Color(red: 0.05, green: 0.08, blue: 0.2), Color(red: 0.2, green: 0.05, blue: 0.25)],
-                                   startPoint: .top, endPoint: .bottom))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            heading("CRT", "A shader engine is a chain: each piece is one effect, a preset puts them in order, and you can take any piece out.")
-            HStack(alignment: .top, spacing: 14) {
-                step("screen.xeerpe { .scanlines() }") { screen().xeerpe { .scanlines() } }
-                step("+ .phosphor()") { screen().xeerpe { .scanlines().phosphor() } }
-                step("+ .barrel(0.12).vignette(0.45)") { screen().xeerpe { .scanlines().phosphor().barrel(0.12).vignette(0.45) } }
-            }
-            HStack(alignment: .top, spacing: 14) {
-                step("screen.xeerpe(.crt())") { screen().xeerpe(.crt()) }
-                step("screen.xeerpe(.crt(roll: 1).without(.vignette))") { screen().xeerpe(.crt(roll: 1).without(.vignette)) }
-                step("screen.xeerpe(.crt(curvature: .hover(from: 0.25, to: 0)))") {
-                    screen().xeerpe(.crt(curvature: XeerpeValue.hover(from: 0.25, to: 0)))
-                }
-            }
-        }
-    }
-}
+// How a chain works: one effect per tile, animation and signals that
+// drive any parameter, a shader engine taken apart as a chain, then an
+// effect written with the app's own Metal shader.
 
 @MainActor
 struct BasicsGrid: View {
@@ -138,6 +45,108 @@ struct BasicsGrid: View {
                             Slider(value: $duo, in: 0...1)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+struct MotionBasics: View {
+    @State private var on = false
+    @State private var shown = 1.0
+    private let curves: [(String, XeerpeCurve)] = [("linear", .linear), ("easeInOut", .easeInOut), ("back", .back), ("bounce", .bounce), ("elastic", .elastic), ("steps(5)", .steps(5))]
+
+    private var badge: some View {
+        Text("PRO").font(.system(.title3, design: .rounded).weight(.heavy)).foregroundStyle(.white)
+            .padding(.horizontal, 22).padding(.vertical, 12)
+            .background(Color(red: 0.35, green: 0.3, blue: 0.95), in: Capsule())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Animation", "Any effect parameter can follow a SwiftUI animation, be bent by a curve, start item by item, or wander on its own.")
+            HStack(alignment: .top, spacing: 14) {
+                step("badge.xeerpe(animating: on ? 1.0 : 0) { p in\n    .scale(1 + 0.15 * p)\n    .glow(.indigo, radius: 24 * p)\n}\nwithAnimation(.spring(bounce: 0.5)) { on.toggle() }") {
+                    badge
+                        .xeerpe(animating: on ? 1.0 : 0) { p in .scale(1 + 0.15 * p).glow(Color(red: 0.45, green: 0.4, blue: 1), radius: 24 * p) }
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                        .contentShape(Rectangle())
+                        .onTapGesture { withAnimation(.spring(duration: 0.6, bounce: 0.5)) { on.toggle() } }
+                }
+                step("flame.xeerpe {\n    .scale(.noise(period: 0.35, from: 0.94, to: 1.08))\n    .glow(.orange, radius: .noise(period: 0.25, from: 6, to: 22))\n}") {
+                    Image(systemName: "flame.fill").font(.system(size: 64)).foregroundStyle(.orange.gradient)
+                        .xeerpe {
+                            .scale(.noise(period: 0.35, from: 0.94, to: 1.08))
+                            .glow(.orange, radius: .noise(period: 0.25, from: 6, to: 22, seed: 4))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                step("bar.xeerpe {\n    .reveal(.wipe(), progress: .time(period: 2, wave: .loop).eased(curve))\n}") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(curves, id: \.0) { name, curve in
+                            HStack(spacing: 10) {
+                                Text(name).font(.system(.caption, design: .monospaced)).foregroundStyle(.white.opacity(0.6)).frame(width: 76, alignment: .leading)
+                                Capsule().fill(Color(red: 0.4, green: 0.8, blue: 1).gradient).frame(height: 10)
+                                    .xeerpe { .reveal(.wipe(softness: 0.02), progress: XeerpeValue.time(period: 2, wave: .loop).eased(curve), glow: .clear) }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                step("row.xeerpe(animating: shown) { p in\n    .reveal(.wipe(), progress: XeerpeValue.constant(p).stagger(i, of: 5, spread: 0.7))\n}") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(0..<5) { i in
+                            HStack {
+                                Circle().fill(.white.opacity(0.25)).frame(width: 20, height: 20)
+                                Text(["Inbox", "Drafts", "Sent", "Archive", "Trash"][i]).foregroundStyle(.white)
+                                Spacer()
+                            }
+                            .padding(8).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+                            .xeerpe(animating: shown) { p in .reveal(.wipe(), progress: XeerpeValue.constant(p).stagger(i, of: 5, spread: 0.7), glow: .clear) }
+                        }
+                        Button(shown > 0.5 ? "Hide" : "Show") { withAnimation(.easeInOut(duration: 1.2)) { shown = shown > 0.5 ? 0 : 1 } }
+                            .buttonStyle(PillButtonStyle())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+struct CRTDemo: View {
+    private func screen() -> some View {
+        VStack(spacing: 6) {
+            Text("HIGH SCORE").font(.system(.caption, design: .monospaced)).opacity(0.7)
+            Text("028 450").font(.system(size: 34, weight: .heavy, design: .monospaced))
+            HStack(spacing: 10) {
+                Image(systemName: "gamecontroller.fill")
+                Text("PRESS START").font(.system(.callout, design: .monospaced))
+            }
+            .foregroundStyle(Color(red: 1, green: 0.8, blue: 0.2))
+        }
+        .foregroundStyle(Color(red: 0.4, green: 1, blue: 0.7))
+        .frame(maxWidth: .infinity).frame(height: 150)
+        .background(LinearGradient(colors: [Color(red: 0.05, green: 0.08, blue: 0.2), Color(red: 0.2, green: 0.05, blue: 0.25)],
+                                   startPoint: .top, endPoint: .bottom))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("CRT", "A shader engine is a chain: each piece is one effect, a preset puts them in order, and you can take any piece out.")
+            HStack(alignment: .top, spacing: 14) {
+                step("screen.xeerpe { .scanlines() }") { screen().xeerpe { .scanlines() } }
+                step("+ .phosphor()") { screen().xeerpe { .scanlines().phosphor() } }
+                step("+ .barrel(0.12).vignette(0.45)") { screen().xeerpe { .scanlines().phosphor().barrel(0.12).vignette(0.45) } }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                step("screen.xeerpe(.crt())") { screen().xeerpe(.crt()) }
+                step("screen.xeerpe(.crt(roll: 1).without(.vignette))") { screen().xeerpe(.crt(roll: 1).without(.vignette)) }
+                step("screen.xeerpe(.crt(curvature: .hover(from: 0.25, to: 0)))") {
+                    screen().xeerpe(.crt(curvature: XeerpeValue.hover(from: 0.25, to: 0)))
                 }
             }
         }

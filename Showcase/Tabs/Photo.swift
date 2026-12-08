@@ -2,8 +2,9 @@
 import SwiftUI
 import xeerpe
 
-// Photo looks: an editor with a filter strip, then the film look built
-// one piece at a time, each piece compared with the step before.
+// Photo looks: an editor with a filter strip, the filters, the film look
+// built one piece at a time, a print that unfolds, and the same photo
+// through other screens.
 
 @MainActor
 struct FilmDemo: View {
@@ -78,6 +79,20 @@ struct PhotoEditor: View {
              code: "photo.xeerpe(.noir())", chain: .noir()),
         Look(name: "Duotone", does: "Only two inks: the shadows indigo, the lights pink.",
              code: "photo.xeerpe(.duotone())", chain: .duotone()),
+        Look(name: "Sketch", does: "A pencil drawing: dark lines where the photo changes, paper where it is flat.",
+             code: "photo.xeerpe { .sketch() }", chain: XeerpeChain { .sketch() }),
+        Look(name: "Crisp", does: "Sharper detail along every edge.",
+             code: "photo.xeerpe { .sharpen(1.5) }", chain: XeerpeChain { .sharpen(1.5) }),
+        Look(name: "Toy lens", does: "Red and blue split toward the edges, dark corners: a cheap plastic lens.",
+             code: "photo.xeerpe { .chromatic(6).vignette(0.5) }", chain: XeerpeChain { .chromatic(6).vignette(0.5) }),
+        Look(name: "Kaleido", does: "Eight mirrored wedges around the center.",
+             code: "photo.xeerpe { .kaleidoscope(segments: 8) }", chain: XeerpeChain { .kaleidoscope(segments: 8) }),
+        Look(name: "Paper", does: "Printed and crumpled: facets, creases, a warm fade and grain.",
+             code: "photo.xeerpe(.paper())", chain: .paper()),
+        Look(name: "Sketchbook", does: "A pencil drawing on grainy paper with soft corners.",
+             code: "photo.xeerpe(.sketchbook())", chain: .sketchbook()),
+        Look(name: "Toy camera", does: "Punchy warm colors, split edges, dark corners, grain.",
+             code: "photo.xeerpe(.toyCamera())", chain: .toyCamera()),
     ]
     @State private var pick = 1
 
@@ -134,6 +149,119 @@ struct Compare<Before: View, After: View>: View {
         .accessibilityLabel("Before and after")
         .accessibilityValue("\(Int(split * 100)) percent before")
         .accessibilityAdjustableAction { d in split = min(max(split + (d == .increment ? 0.1 : -0.1), 0), 1) }
+    }
+}
+
+/// The filters, each driven by a signal: hover the photos, or move the
+/// pointer across the kaleidoscope to turn it.
+@MainActor
+struct FilterDemo: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Filters", "Each takes signals like any effect. Hover a photo to see it change.")
+            HStack(alignment: .top, spacing: 14) {
+                step("photo.xeerpe { .sharpen(.hover(from: 0, to: 2)) }") {
+                    photo().xeerpe { .sharpen(.hover(from: 0, to: 2)) }.clipShape(tile)
+                }
+                step("photo.xeerpe {\n    .sketch()\n    .opacity(.hover(from: 1, to: 0.15))\n}") {
+                    ZStack { photo(); photo().xeerpe { .sketch().opacity(.hover(from: 1, to: 0.15)) } }.clipShape(tile)
+                }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                step("photo.xeerpe {\n    .kaleidoscope(segments: 8, angle: XeerpeVector.tilt.x.remap(-1...1, to: -90, 90))\n}") {
+                    photo().xeerpe { .kaleidoscope(segments: 8, angle: XeerpeVector.tilt.x.remap(-1...1, to: -90, 90)) }.clipShape(tile)
+                }
+                step("photo.xeerpe {\n    .chromatic(.hover(from: 2, to: 12))\n    .vignette(0.4)\n}") {
+                    photo().xeerpe { .chromatic(.hover(from: 2, to: 12)).vignette(0.4) }.clipShape(tile)
+                }
+            }
+        }
+    }
+}
+
+/// A crumpled photo that smooths out and grows when tapped, and crumples
+/// back on the next tap.
+@MainActor
+struct UnfoldPhoto: View {
+    @State private var crumpled = snapshotProgress ?? 1.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Unfold", "Tap the photo: the crumpled print smooths out as it grows; tap again to crumple it.")
+            HStack(alignment: .top, spacing: 28) {
+                photo(height: 260).frame(width: 420)
+                    .xeerpe(animating: crumpled) { c in
+                        .paper(crumple: c)
+                        .scale(1 - 0.35 * c)
+                    }
+                    .rotationEffect(.degrees(-6 * crumpled))
+                    .onTapGesture { withAnimation(.spring(duration: 1.1, bounce: 0.25)) { crumpled = crumpled > 0.5 ? 0 : 1 } }
+                CodeView("""
+                photo.xeerpe(animating: crumpled) { c in
+                    .paper(crumple: c)
+                    .scale(1 - 0.35 * c)
+                }
+                withAnimation(.spring(duration: 1.1)) { crumpled = 0 }
+                """)
+            }
+        }
+    }
+}
+
+@MainActor
+private func hudLabel(_ text: String, _ color: Color) -> some View {
+    HStack(spacing: 5) {
+        Circle().fill(color).frame(width: 7, height: 7)
+        Text(text).font(.system(.caption2, design: .monospaced).weight(.bold))
+    }
+    .foregroundStyle(.white.opacity(0.9)).padding(10)
+}
+
+@MainActor
+struct DeviceScreens: View {
+    /// An old desktop window: title bar, an icon and a line of text.
+    private func window() -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Rectangle().fill(.black).frame(width: 10, height: 10)
+                Spacer()
+                Text("Untitled").font(.system(.caption, design: .monospaced).weight(.bold))
+                Spacer()
+            }
+            .padding(.horizontal, 8).frame(height: 22).background(Color(white: 0.85))
+            HStack(spacing: 14) {
+                Image(systemName: "photo.artframe").font(.system(size: 50))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Welcome").font(.system(.title3, design: .serif).bold())
+                    Text("Dithered in two tones.").font(.caption)
+                }
+            }
+            .foregroundStyle(.black).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(LinearGradient(colors: [.white, Color(white: 0.55)], startPoint: .top, endPoint: .bottom))
+        }
+        .frame(height: 170).clipShape(tile)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Screens", "The same photo through a scope, a heat camera and a terminal; a window in 1-bit. The labels sit outside the chain, so they stay sharp. These four looks are showcase recipes written with the public API: copy them into your app.")
+            HStack(alignment: .top, spacing: 14) {
+                step("photo.xeerpe(.nightVision())") {
+                    photo().xeerpe(.nightVision()).clipShape(tile).overlay(alignment: .topLeading) { hudLabel("REC  CAM 02", .red) }
+                }
+                step("photo.xeerpe(.thermal())") {
+                    photo().xeerpe(.thermal()).clipShape(tile).overlay(alignment: .topTrailing) { hudLabel("38.4 °C", .orange) }
+                }
+                step("photo.xeerpe(.terminal())") { photo().xeerpe(.terminal()) }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                step("window.xeerpe(.oneBit())") { window().xeerpe(.oneBit()) }
+                step("photo.xeerpe { .ascii(cell: 7, colored: true) }") { photo().xeerpe { .ascii(cell: 7, colored: true) } }
+                step("photo.xeerpe(.oneBit(pixel: 3)\n    .adding { .scanlines(spacing: 3, intensity: 0.2) })") {
+                    photo().xeerpe(.oneBit(pixel: 3).adding { .scanlines(spacing: 3, intensity: 0.2) })
+                }
+            }
+        }
     }
 }
 #endif

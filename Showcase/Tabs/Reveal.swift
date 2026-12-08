@@ -2,7 +2,8 @@
 import SwiftUI
 import xeerpe
 
-// Reveals: content uncovered by the pointer, by a progress, or turned to dust.
+// Reveals: content uncovered by the pointer, by a progress, in a wave of
+// dithered pixels, or turned to dust.
 
 @MainActor
 struct DustDelete: View {
@@ -144,6 +145,65 @@ struct Reveals: View {
                         Button(shown ? "Remove" : "Insert") { withAnimation(.easeInOut(duration: 1.4)) { shown.toggle() } }
                     }
                     CodeView("if shown { card.transition(.xeerpe(.fluid(from: .bottom))) }")
+                }
+            }
+        }
+    }
+}
+
+/// Three cards that each switch between two states with a dither wave.
+@MainActor
+struct DitherStates: View {
+    @State private var on = [false, false, false]
+
+    private func card(_ icon: String, _ kicker: String, _ title: String, _ detail: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: icon).font(.title3)
+                Spacer()
+                Text(kicker).font(.system(.caption, design: .monospaced)).opacity(0.7)
+            }
+            Spacer()
+            Text(title).font(.system(.title2, design: .rounded).bold())
+            Text(detail).font(.callout).opacity(0.75)
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(tint.gradient, in: tile)
+    }
+
+    private func flip(_ i: Int, angle: Double, _ off: some View, _ on: some View) -> some View {
+        ZStack {
+            if self.on[i] {
+                on.transition(.xeerpe(.dither(angle: angle, cell: 6), glow: .white))
+            } else {
+                off.transition(.xeerpe(.dither(angle: angle + 180, cell: 6), glow: .white))
+            }
+        }
+        .frame(height: 190)
+        .contentShape(tile)
+        .onTapGesture { withAnimation(.easeInOut(duration: 1.3)) { self.on[i].toggle() } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Dither waves", "Tap a card: the next state sweeps in as a wave of pixels that flash in color as the edge passes. The reveal is a SwiftUI transition, so the old state leaves the same way.")
+            HStack(alignment: .top, spacing: 14) {
+                step("flight\n    .transition(.xeerpe(.dither(cell: 6), glow: .white))") {
+                    flip(0, angle: 0,
+                         card("airplane", "AZ 612", "MXP → JFK", "Departs 10:40 · Gate opens 09:50", tint: Color(red: 0.12, green: 0.14, blue: 0.22)),
+                         card("qrcode", "SEAT 14A", "Boarding pass", "Group 2 · Gate B24 · Boarding 10:05", tint: Color(red: 0.05, green: 0.32, blue: 0.42)))
+                }
+                step("release\n    .transition(.xeerpe(.dither(angle: 90, cell: 6)))") {
+                    flip(1, angle: 90,
+                         card("hammer", "v2.4.0", "Building", "Tests 312 of 312 · Signing", tint: Color(red: 0.2, green: 0.16, blue: 0.1)),
+                         card("checkmark.seal", "v2.4.0", "Live", "Rolled out to 100% of users", tint: Color(red: 0.08, green: 0.34, blue: 0.2)))
+                }
+                step("call\n    .transition(.xeerpe(.dither(angle: 45, cell: 6)))") {
+                    flip(2, angle: 45,
+                         card("video", "14:00", "Design review", "4 people waiting · Join", tint: Color(red: 0.2, green: 0.1, blue: 0.26)),
+                         card("waveform", "00:12", "In call", "Mia is presenting", tint: Color(red: 0.36, green: 0.12, blue: 0.3)))
                 }
             }
         }

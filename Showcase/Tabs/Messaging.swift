@@ -6,8 +6,8 @@ import xeerpe
 import FoundationModels
 #endif
 
-// Chat: spoilers, a burned message, text that rises in, gooey typing dots,
-// and an assistant that streams its answer.
+// Chat: spoilers, an assistant that streams its answer, text that rises
+// in, a voice waveform, gooey typing dots and a burned message.
 
 @MainActor
 struct ChatPhone: View {
@@ -57,10 +57,6 @@ func sentiment(_ text: String) -> Double {
     tagger.string = text
     let (tag, _) = tagger.tag(at: text.startIndex, unit: .paragraph, scheme: .sentimentScore)
     return Double(tag?.rawValue ?? "0") ?? 0
-}
-
-func moodColor(_ m: Double) -> Color {
-    m > 0.1 ? Color(red: 0.3, green: 0.9, blue: 0.6) : m < -0.1 ? Color(red: 1, green: 0.35, blue: 0.4) : Color(white: 0.7)
 }
 
 /// The real work: the on-device language model when it is available,
@@ -313,8 +309,9 @@ struct BurnDemo: View {
 /// them as one layer.
 @MainActor
 private struct Dots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        TimelineView(.animation) { t in
+        TimelineView(.animation(paused: reduceMotion)) { t in
             Canvas { ctx, size in
                 let s = t.date.timeIntervalSinceReferenceDate
                 for i in 0..<3 {
@@ -377,6 +374,91 @@ struct TextRiseDemo: View {
                 step("Text(reply).xeerpeTextRise(p, by: .glyph, spread: 12)") { bubble(.glyph) }
             }
             Button("Ask") { p = 0; withAnimation(.easeOut(duration: 1.8)) { p = 1 } }.buttonStyle(PillButtonStyle())
+        }
+    }
+}
+
+/// A listening panel with a voice waveform along its bottom edge. The
+/// level is any signal: a meter, a model's output, here a wandering value
+/// switched by the microphone button.
+@MainActor
+struct VoicePanel: View {
+    @State private var listening = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Voice", "A waveform of glowing dots along the bottom of the panel follows the level. Toggle the microphone.")
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(listening ? "Listening…" : "Tap the mic to talk").font(.system(.title3, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                    Text("“Book a table for two tomorrow at eight”").foregroundStyle(.white.opacity(listening ? 0.55 : 0.2))
+                    Spacer()
+                    Button { withAnimation { listening.toggle() } } label: {
+                        Image(systemName: listening ? "mic.fill" : "mic.slash").font(.title3).foregroundStyle(.white)
+                            .frame(width: 48, height: 48).background(.white.opacity(0.12), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 70)
+                }
+                .padding(24)
+                .frame(width: 440, height: 300, alignment: .topLeading)
+                .background(Color(white: 0.05), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .xeerpe {
+                    .voiceWave(level: XeerpeValue.noise(period: 0.22, from: 0.25, to: 1) * XeerpeValue.binding($listening), height: 70)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                CodeView("""
+                panel.xeerpe {
+                    .voiceWave(level: micLevel, height: 70)
+                }
+                // here: .noise(period: 0.22, from: 0.25, to: 1) * .binding($listening)
+                """)
+            }
+        }
+    }
+}
+/// A prompt field that listens: a colored glow runs round its edge with
+/// the voice, and a glass orb above it swells with the level.
+struct VoicePrompt: View {
+    @State private var listening = false
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            heading("Voice prompt", "Click the microphone to listen. The orb swells with the level and the field's edge glows in the assistant's colors; type to ask in writing instead.")
+            HStack(alignment: .top, spacing: 28) {
+                VStack(spacing: 26) {
+                    Circle().fill(RadialGradient(colors: [Color(red: 0.55, green: 0.6, blue: 1), Color(red: 0.25, green: 0.15, blue: 0.6)], center: .topLeading, startRadius: 4, endRadius: 110))
+                        .frame(width: 110, height: 110)
+                        .xeerpe {
+                            .inflate(depth: 24, gloss: 0.8, iridescence: 0.15)
+                            .scale(XeerpeValue.noise(period: 0.25, from: 1, to: 1.12) * XeerpeValue.binding($listening) + (1 - XeerpeValue.binding($listening)))
+                            .glow(Color(red: 0.5, green: 0.5, blue: 1), radius: XeerpeValue.binding($listening) * 26)
+                        }
+                    HStack(spacing: 10) {
+                        TextField("Ask anything", text: $text).textFieldStyle(.plain).foregroundStyle(.white)
+                        Button { withAnimation { listening.toggle() } } label: {
+                            Image(systemName: listening ? "waveform" : "mic.fill").foregroundStyle(.white)
+                                .frame(width: 36, height: 36).background(.white.opacity(listening ? 0.25 : 0.1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 6)
+                    .background(Color(white: 0.09), in: Capsule())
+                    .xeerpe { .edgeGlow(intensity: XeerpeValue.binding($listening) * XeerpeValue.noise(period: 0.3, from: 0.35, to: 0.6), width: 2, in: Capsule()) }
+                }
+                .padding(30)
+                .frame(width: 440)
+                .background(Color(white: 0.02), in: panel)
+                CodeView("""
+                orb.xeerpe {
+                    .inflate(depth: 24, iridescence: 0.15)
+                    .scale(level.mapped(to: 1, 1.12))
+                    .glow(.indigo, radius: listening * 26)
+                }
+                field.xeerpe { .edgeGlow(intensity: listening * level * 0.6, width: 2, in: Capsule()) }
+                """)
+            }
         }
     }
 }

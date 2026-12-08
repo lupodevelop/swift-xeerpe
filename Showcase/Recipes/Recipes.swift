@@ -2,8 +2,8 @@
 import SwiftUI
 import xeerpe
 
-// Novelty looks for the Looks tab. They are written only with xeerpe's public
-// API, so an app that wants one can copy it as it is.
+// Novelty looks used by the Photo and Brand tabs. They are written only with
+// xeerpe's public API, so an app that wants one can copy it as it is.
 extension XeerpeChain {
     /// 1-bit: only `ink` and `paper`, the tones between drawn as an ordered
     /// dither of `pixel`-point dots, like an early Mac or a monochrome

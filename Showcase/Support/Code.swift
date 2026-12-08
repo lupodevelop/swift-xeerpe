@@ -8,17 +8,24 @@ struct CodeView: View {
     init(_ source: String) { self.source = source }
 
     static let api: Set<String> = [
-        "xeerpe", "xeerpeFill", "xeerpeStream", "preset", "mapped", "max", "min", "then", "adding", "replacing", "emboss",
-        "starfield", "viewAngle", "blurSweep", "aura", "phases", "dotField", "duo", "scratch", "spoiler", "feedback",
-        "privacy", "loading", "reveal", "liquid", "lens", "ripple", "glow", "edgeGlow", "bloom", "beat", "tilt3D", "glare",
-        "card", "scale", "shimmer", "breathe", "focusReveal", "hoverReveal", "inkReveal", "torch", "reactive", "style",
-        "phaseTime", "progress", "entered", "steps", "result", "remap", "binding", "inactive", "hover", "press", "combine",
-        "run", "cancel", "surface", "fluid", "iris", "wipe", "aurora", "pond", "magnifier", "glassPill", "lava", "tilt",
-        "touch", "drag", "presence", "opacity", "blur", "without", "phase", "fluidReveal", "irisReveal", "wipeReveal",
-        "map", "pixelate", "glitch", "matrix", "burn", "embers", "scanlines", "phosphor", "barrel",
-        "vignette", "crt", "dither", "gameBoy", "toon", "halftone", "anime", "manga", "comic", "celShaded", "tilt3D", "gooey", "xeerpeTextRise", "smoke", "sparks", "genie", "xeerpeGenie", "colorBleed", "tracking", "vhs", "riso", "risograph", "bevel", "brushed", "foil", "sparkle", "guilloche",
-        "pearl", "metalCard", "jewel", "gradient", "pulse", "glare", "glass", "dotField", "duo",
-        "scan", "grain", "transferSource", "transferTarget", "transfer", "holo", "superellipse", "dust", "crossing", "time",
+        "xeerpe", "xeerpeFill", "xeerpeStream", "preset", "mapped", "max", "min", "then", "adding", "replacing",
+        "emboss", "starfield", "viewAngle", "blurSweep", "aura", "phases", "dotField", "duo", "scratch", "spoiler",
+        "feedback", "privacy", "loading", "reveal", "liquid", "lens", "ripple", "glow", "edgeGlow", "bloom", "beat",
+        "tilt3D", "glare", "card", "scale", "shimmer", "breathe", "focusReveal", "hoverReveal", "inkReveal", "torch",
+        "reactive", "style", "phaseTime", "progress", "entered", "steps", "result", "remap", "binding", "inactive",
+        "hover", "press", "combine", "run", "cancel", "surface", "fluid", "iris", "wipe", "aurora", "pond",
+        "magnifier", "glassPill", "lava", "tilt", "touch", "drag", "presence", "opacity", "blur", "without", "phase",
+        "fluidReveal", "irisReveal", "wipeReveal", "map", "pixelate", "glitch", "matrix", "burn", "embers",
+        "scanlines", "phosphor", "barrel", "vignette", "crt", "dither", "gameBoy", "toon", "halftone", "anime",
+        "manga", "comic", "celShaded", "gooey", "xeerpeTextRise", "smoke", "sparks", "genie", "xeerpeGenie",
+        "colorBleed", "tracking", "vhs", "riso", "risograph", "bevel", "brushed", "foil", "sparkle", "guilloche",
+        "pearl", "metalCard", "jewel", "gradient", "pulse", "glass", "scan", "grain", "transferSource",
+        "transferTarget", "transfer", "holo", "superellipse", "dust", "crossing", "time", "sharpen", "sketch",
+        "kaleidoscope", "chromatic", "trail", "transition", "dotSphere", "fringeWave", "colorDither", "inflate",
+        "crumple", "voiceWave", "dotTunnel", "holoLines", "flowLines", "reeded", "swirl", "shatter", "reflection", "holographic", "linework", "fluted", "paper", "sketchbook", "toyCamera", "progressiveLoad", "eased",
+        "stagger", "noise", "animating", "grade", "gradientMap", "chrome", "ascii", "borderBeam", "film", "noir",
+        "polaroid", "cinematic", "halation", "lightLeak", "duotone", "holoCard", "chromeLogo", "spotlight", "shader",
+        "constant",
     ]
 
     var body: some View {
