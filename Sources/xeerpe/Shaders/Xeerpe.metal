@@ -3,6 +3,9 @@
 #include <TargetConditionals.h>
 using namespace metal;
 
+// 4x4 Bayer matrix: thresholds 0...15 spread so neighbours differ most.
+constant float xbayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
 static float xhash(float2 p) {
     p = fract(p * float2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -95,11 +98,32 @@ static float xfbm(float2 p) {
 // `progress` 0 hides everything, 1 shows everything. A luminous band of
 // `glow` rides the edge, but only on the content's own pixels.
 [[ stitchable ]] half4 xeerpeReveal(float2 pos, half4 color, float4 bounds, float progress, float mode,
-                                    float2 origin, float angle, float softness, float turbulence, half4 glow) {
+                                    float2 origin, float angle, float softness, float turbulence, half4 glow, float cell) {
     float2 size = bounds.zw;
     float2 u = pos / size;
     float aspect = size.x / size.y;
     float w = max(softness, 0.001);
+    if (mode > 3.5) {
+        // Dither: the sweep is measured at the center of each `cell`-point
+        // cell, bent into a slow wave, and offset by a 4x4 Bayer threshold
+        // scaled by `turbulence`, so the edge crosses as a dithered band.
+        // Cells within `w` behind the edge flash in colors scattered around
+        // `glow`, fading as the edge moves on.
+        float c = max(cell, 1.0);
+        float2 g = floor(pos / c);
+        float2 cu = (g + 0.5) * c / size;
+        float2 b = fmod(abs(g), 4.0);
+        float th = (xbayer[int(b.y) * 4 + int(b.x)] + 0.5) / 16.0 - 0.5;
+        float across = dot(cu, float2(-sin(angle), cos(angle)));
+        float sd = xsweep(cu, angle) + 0.04 * sin(across * 9.0) + th * turbulence * 0.6;
+        float ex = turbulence * 0.3 + 0.05;
+        float ep = mix(-w - ex, 1.0 + w + ex, progress);
+        if (sd >= ep) { return half4(0.0); }
+        float lit = clamp(1.0 - (ep - sd) / w, 0.0, 1.0) * glow.a;
+        float hue = xhash(g + 0.37);
+        half3 tint = half3(mix(float3(glow.rgb), 0.55 + 0.45 * cos(6.2831853 * (hue + float3(0.0, 0.33, 0.67))), 0.7));
+        return half4(mix(color.rgb, tint * color.a, half(lit)), color.a);
+    }
     float s;
     float extra = 0.0;
     if (mode < 0.5 || mode > 2.5) {
@@ -461,9 +485,8 @@ static float xfbm(float2 p) {
 [[ stitchable ]] half4 xeerpeDither(float2 pos, half4 color, float4 bounds, float pixel, float tones,
                                     half4 c0, half4 c1, half4 c2, half4 c3) {
     if (color.a <= 0.0h) { return color; }
-    const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
     float2 g = fmod(floor((pos - bounds.xy) / pixel), 4.0);
-    float t = (bayer[int(g.y) * 4 + int(g.x)] + 0.5) / 16.0;
+    float t = (xbayer[int(g.y) * 4 + int(g.x)] + 0.5) / 16.0;
     float l = clamp(dot(float3(color.rgb / color.a), float3(0.299, 0.587, 0.114)), 0.0, 1.0) * (tones - 1.0);
     float i = min(floor(l) + step(t, fract(l)), tones - 1.0);
     half4 c = i < 0.5 ? c0 : (i < 1.5 ? c1 : (i < 2.5 ? c2 : c3));
@@ -1050,5 +1073,256 @@ static float xcellhash(float2 cell, float seed) {
     float3 fg = colored > 0.5 ? clamp(straight * 1.25, 0.0, 1.0) : float3(ink.rgb);
     float3 rgb = on ? fg : float3(paper.rgb);
     return half4(half3(rgb) * s.a, s.a);
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// Unsharp mask: each pixel pushed away from the mean of its four
+// neighbours (one point away, kept inside the view) by `amount`.
+[[ stitchable ]] half4 xeerpeSharpen(float2 pos, SwiftUI::Layer layer, float4 bounds, float amount) {
+    if (!xinside(pos, bounds)) { return half4(0.0); }
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    half4 c = layer.sample(pos);
+    half4 l = layer.sample(clamp(pos - float2(1.0, 0.0), lo, hi));
+    half4 r = layer.sample(clamp(pos + float2(1.0, 0.0), lo, hi));
+    half4 u = layer.sample(clamp(pos - float2(0.0, 1.0), lo, hi));
+    half4 d = layer.sample(clamp(pos + float2(0.0, 1.0), lo, hi));
+    float3 n = (float3(l.rgb) + float3(r.rgb) + float3(u.rgb) + float3(d.rgb)) * 0.25;
+    float3 rgb = clamp(float3(c.rgb) + (float3(c.rgb) - n) * amount, 0.0, float(c.a));
+    return half4(half3(rgb), c.a);
+}
+
+// Pencil sketch: a Sobel filter on brightness; `ink` where it changes, by
+// `strength`, `paper` where it is flat. The content's alpha is kept.
+[[ stitchable ]] half4 xeerpeSketch(float2 pos, SwiftUI::Layer layer, float4 bounds, half4 ink, half4 paper, float strength) {
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    float l[9];
+    for (int j = 0; j < 3; j++) {
+        for (int i = 0; i < 3; i++) {
+            half4 s = layer.sample(clamp(pos + float2(i - 1, j - 1), lo, hi));
+            l[j * 3 + i] = dot(float3(s.rgb), float3(0.299, 0.587, 0.114)) + (1.0 - float(s.a));
+        }
+    }
+    float gx = (l[2] + 2.0 * l[5] + l[8]) - (l[0] + 2.0 * l[3] + l[6]);
+    float gy = (l[6] + 2.0 * l[7] + l[8]) - (l[0] + 2.0 * l[1] + l[2]);
+    half e = half(clamp(length(float2(gx, gy)) * strength, 0.0, 1.0));
+    half a = layer.sample(pos).a;
+    return half4(mix(paper.rgb, ink.rgb, e) * a, a);
+}
+
+// Kaleidoscope: the angle around the center folded into wedges of 2pi /
+// `segments`, each mirrored about its axis; the first axis points along
+// `angle` radians. Samples stay inside the view.
+[[ stitchable ]] half4 xeerpeKaleidoscope(float2 pos, SwiftUI::Layer layer, float4 bounds, float segments, float angle) {
+    float2 c = bounds.xy + bounds.zw * 0.5;
+    float2 d = pos - c;
+    float wedge = 6.2831853 / segments;
+    float t = atan2(d.y, d.x) - angle;
+    t = t - wedge * floor(t / wedge);
+    t = min(t, wedge - t);
+    float2 q = c + length(d) * float2(cos(t + angle), sin(t + angle));
+    return layer.sample(clamp(q, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5));
+}
+
+// Chromatic aberration: red sampled outward and blue inward from the
+// center, by up to `amount` points at the view's edges; green stays.
+[[ stitchable ]] half4 xeerpeChromatic(float2 pos, SwiftUI::Layer layer, float4 bounds, float amount) {
+    float2 c = bounds.xy + bounds.zw * 0.5;
+    float2 o = (pos - c) / max(max(bounds.z, bounds.w) * 0.5, 1.0) * amount;
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    half4 r = layer.sample(clamp(pos - o, lo, hi)), g = layer.sample(pos), b = layer.sample(clamp(pos + o, lo, hi));
+    // The outline stays the content's own: red and blue only move inside it.
+    half a = g.a;
+    return half4(min(half3(r.r, g.g, b.b), half3(a)), a);
+}
+
+// Ordered dither of each color channel onto `levels` steps (2 or more),
+// with a 4x4 Bayer threshold per cell of `pixel` points, so colors survive
+// as a pattern of a few flat tones. Alpha is kept.
+[[ stitchable ]] half4 xeerpeColorDither(float2 pos, half4 color, float4 bounds, float levels, float pixel, float amount) {
+    if (color.a <= 0.0h) { return color; }
+    float2 g = fmod(floor((pos - bounds.xy) / pixel), 4.0);
+    float t = (xbayer[int(g.y) * 4 + int(g.x)] + 0.5) / 16.0;
+    float n = max(levels, 2.0) - 1.0;
+    float3 c = clamp(float3(color.rgb / color.a), 0.0, 1.0) * n;
+    float3 d = (floor(c) + step(t, fract(c))) / n;
+    c = mix(c / n, d, clamp(amount, 0.0, 1.0));
+    return half4(half3(c) * color.a, color.a);
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// A band `width` (a share of the sweep) crossing the view at `progress`
+// along `angle` radians. Inside it red and blue are pulled apart along the
+// sweep by up to `amount` points, green is softened over the same span,
+// and `tint` is added as light; its strength falls off as a Gaussian from
+// the band's middle. Samples stay inside the view.
+[[ stitchable ]] half4 xeerpeFringeWave(float2 pos, SwiftUI::Layer layer, float4 bounds, float progress, float angle,
+                                        float width, float amount, half4 tint) {
+    if (!xinside(pos, bounds)) { return half4(0.0); }
+    half4 c = layer.sample(pos);
+    float w = max(width, 0.01);
+    float d = (xsweep((pos - bounds.xy) / bounds.zw, angle) - mix(-w, 1.0 + w, progress)) / w;
+    float k = exp(-d * d * 4.0);
+    if (k < 0.003) { return c; }
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    float2 o = float2(cos(angle), sin(angle)) * amount * k;
+    half4 r = layer.sample(clamp(pos + o, lo, hi));
+    half4 b = layer.sample(clamp(pos - o, lo, hi));
+    half4 m1 = layer.sample(clamp(pos + o * 0.5, lo, hi));
+    half4 m2 = layer.sample(clamp(pos - o * 0.5, lo, hi));
+    half4 g = (c + m1 + m2) / 3.0h;
+    half a = max(max(r.a, g.a), b.a);
+    half3 rgb = half3(r.r, g.g, b.b) + tint.rgb * tint.a * half(k * 0.4) * a;
+    return half4(min(rgb, half3(a)), a);
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// Inflate: the content's alpha, averaged over a disc of radius `depth`
+// and bent into a dome, is read as height, so every shape swells into a
+// soft cushion highest in its middle. The slope of that height, taken
+// across a fifth of `depth` so the steps between samples do not show, is
+// the surface normal: it is lit from the top-left (moved by `light`), with
+// a specular spot scaled by `gloss` and a rainbow rim, where the surface
+// turns away, scaled by `iridescence`. Samples are taken in the
+// stitchable function itself (see the blur macro above); nothing is drawn
+// outside the content.
+[[ stitchable ]] half4 xeerpeInflate(float2 pos, SwiftUI::Layer layer, float4 bounds, float depth, float2 light,
+                                     float gloss, float iridescence) {
+    half4 base = xinside(pos, bounds) ? layer.sample(pos) : half4(0.0);
+    if (base.a <= 0.0h) { return half4(0.0); }
+    float e = max(1.5, depth * 0.2);
+    float2 dx = float2(e, 0.0), dy = float2(0.0, e);
+    float hl = 0.0, hr = 0.0, hu = 0.0, hd = 0.0;
+    const int n = 32;
+    for (int i = 0; i < n; i++) {
+        float r = depth * sqrt((float(i) + 0.5) / float(n)), a = float(i) * 2.39996;
+        float2 p = pos + r * float2(cos(a), sin(a));
+        hl += xinside(p - dx, bounds) ? float(layer.sample(p - dx).a) : 0.0;
+        hr += xinside(p + dx, bounds) ? float(layer.sample(p + dx).a) : 0.0;
+        hu += xinside(p - dy, bounds) ? float(layer.sample(p - dy).a) : 0.0;
+        hd += xinside(p + dy, bounds) ? float(layer.sample(p + dy).a) : 0.0;
+    }
+    // A dome: steep at the outline, flat on top.
+    float4 h = clamp(float4(hl, hr, hu, hd) / float(n), 0.0, 1.0);
+    h = sqrt(1.0 - (1.0 - h) * (1.0 - h));
+    float2 g = float2(h.y - h.x, h.w - h.z) / (2.0 * e) * depth * 1.4;
+    float3 nrm = normalize(float3(-g, 1.0));
+    float3 l = normalize(float3(-0.6 + light.x * 0.8, -0.6 + light.y * 0.8, 0.9));
+    float diffuse = max(dot(nrm, l), 0.0);
+    float spec = pow(max(dot(reflect(-l, nrm), float3(0.0, 0.0, 1.0)), 0.0), 30.0) * gloss;
+    float rim = 1.0 - nrm.z;
+    float3 irid = (0.5 + 0.5 * cos(6.2831853 * (rim * 1.5 + light.x * 0.3 + float3(0.0, 0.33, 0.67)))) * rim * iridescence * 1.5;
+    float3 rgb = float3(base.rgb / base.a) * (0.35 + 0.9 * diffuse) + spec + irid;
+    return half4(half3(clamp(rgb, 0.0, 1.0)) * base.a, base.a);
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// Crumpled paper: the view is cut into Voronoi facets about `cell` points
+// wide, with smaller facets inside them, each tilted its own way by
+// `amount`. The content is shifted along the tilt and shaded by how it
+// faces the light (top-left, moved by `light`), and thin creases darken
+// where facets meet. `seed` picks another crumpling.
+[[ stitchable ]] half4 xeerpeCrumple(float2 pos, SwiftUI::Layer layer, float4 bounds, float amount, float cell, float2 light, float seed) {
+    if (!xinside(pos, bounds)) { return half4(0.0); }
+    float2 tilt = float2(0.0);
+    float crease = 0.0;
+    for (int o = 0; o < 2; o++) {
+        float sc = o == 0 ? cell : cell * 0.42;
+        float2 q = (pos - bounds.xy) / sc + float(o) * 7.31;
+        float2 iq = floor(q);
+        float f1 = 9.0, f2 = 9.0;
+        float2 owner = iq;
+        for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+                float2 c = iq + float2(i, j);
+                float2 site = c + float2(xhash(c + seed), xhash(c + seed + 17.3));
+                float d = distance(q, site);
+                if (d < f1) { f2 = f1; f1 = d; owner = c; } else if (d < f2) { f2 = d; }
+            }
+        }
+        float w = o == 0 ? 1.0 : 0.45;
+        tilt += (float2(xhash(owner + seed + 3.1), xhash(owner + seed + 7.9)) - 0.5) * w;
+        crease += (1.0 - smoothstep(0.0, 0.035 * (o == 0 ? 1.0 : 2.0), f2 - f1)) * w;
+    }
+    tilt *= 1.2 * amount;
+    float3 n = normalize(float3(tilt, 1.0));
+    float3 l = normalize(float3(-0.5 + light.x * 0.8, -0.6 + light.y * 0.8, 0.9));
+    float shade = 1.0 + 0.9 * (dot(n, l) - l.z);
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    half4 c = layer.sample(clamp(pos + tilt * cell * 0.05, lo, hi));
+    float k = max(shade * (1.0 - 0.22 * min(crease, 1.0) * amount), 0.0);
+    return half4(min(c.rgb * half(k), half3(c.a)), c.a);
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// Holographic foil lines: rings `spacing` points apart around the point the
+// light sets (the center at no tilt), bent into lobes by their angle. Each
+// ring is a thin rainbow line screened over the content, brightest near
+// the light and fading out within about 0.4 of the view.
+[[ stitchable ]] half4 xeerpeHoloLines(float2 pos, half4 color, float4 bounds, float2 light, float spacing, float intensity) {
+    if (color.a <= 0.0h) { return color; }
+    float2 c = bounds.xy + bounds.zw * (0.5 + 0.5 * clamp(light, -1.0, 1.0));
+    float2 v = pos - c;
+    float s = max(spacing, 1.0), reach = max(max(bounds.z, bounds.w) * 0.42, 1.0);
+    float a = atan2(v.y, v.x);
+    float d = length(v) + s * 0.3 * sin(a * 3.0 + length(v) * 0.02);
+    float line = 1.0 - smoothstep(0.08, 0.28, abs(fract(d / s) - 0.5));
+    float fall = exp(-2.0 * (d / reach) * (d / reach));
+    float3 rainbow = 0.5 + 0.5 * cos(6.2831853 * (d / reach * 1.4 + 0.08 * sin(a) + float3(0.0, 0.33, 0.67)));
+    float3 rgb = float3(color.rgb / color.a);
+    rgb = xscreen(rgb, rainbow * line * fall * intensity);
+    return half4(half3(clamp(rgb, 0.0, 1.0)) * color.a, color.a);
+}
+
+// Reeded glass: vertical ribs `width` points wide, each a small cylinder
+// lens that mirrors and stretches what lies behind it, lighter in its
+// middle and darker at its seams. Samples stay inside the bounds and the
+// alpha is the pixel's own, so the content keeps its outline.
+[[ stitchable ]] half4 xeerpeReeded(float2 pos, SwiftUI::Layer layer, float4 bounds, float width, float amount) {
+    float w = max(width, 2.0);
+    float local = fract((pos.x - bounds.x) / w) - 0.5;
+    float2 lo = bounds.xy + 0.5, hi = bounds.xy + bounds.zw - 0.5;
+    half4 own = layer.sample(pos);
+    half4 c = layer.sample(clamp(float2(pos.x - local * w * 2.8 * amount, pos.y), lo, hi));
+    // The outline stays the content's own: a clear sample takes the pixel's own color.
+    half3 rgb = c.a > 0.0h ? c.rgb / c.a : (own.a > 0.0h ? own.rgb / own.a : half3(0.0h));
+    half shade = half(1.0 + amount * (0.12 - 0.5 * local * local));
+    return half4(min(rgb * shade, half3(1.0h)) * own.a, own.a);
+}
+
+// Swirl: content within `radius` of the center turns by up to `amount`
+// radians, most at the center and none at the radius.
+[[ stitchable ]] half4 xeerpeSwirl(float2 pos, SwiftUI::Layer layer, float4 bounds, float amount, float radius) {
+    float2 c = bounds.xy + bounds.zw * 0.5, v = pos - c;
+    float r = max(radius, 1.0), d = length(v);
+    if (d >= r) { return layer.sample(pos); }
+    float t = 1.0 - d / r, ang = amount * t * t;
+    float2 q = float2(v.x * cos(ang) - v.y * sin(ang), v.x * sin(ang) + v.y * cos(ang));
+    return layer.sample(clamp(c + q, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5));
+}
+#endif
+
+#if !TARGET_OS_WATCH
+// Shatter: the content cut into tiles of `cell` points that shrink, fade and
+// fall up to `distance` points as `progress` goes 0...1. Each column starts
+// up to 0.4 later than the first, so the break runs across unevenly; every
+// tile is gone at 1. Columns fall straight down, so each pixel finds the
+// tile above it that fell onto it.
+[[ stitchable ]] half4 xeerpeShatter(float2 pos, SwiftUI::Layer layer, float4 bounds, float progress, float cell, float distance) {
+    float s = max(cell, 2.0);
+    float col = floor((pos.x - bounds.x) / s);
+    float q = clamp((clamp(progress, 0.0, 1.0) - xcellhash(float2(col, 7.0), 3.0) * 0.4) / 0.6, 0.0, 1.0);
+    if (q >= 1.0) { return half4(0.0h); }
+    float2 src = float2(pos.x, pos.y - q * q * distance);
+    float row = floor((src.y - bounds.y) / s);
+    float2 c = bounds.xy + (float2(col, row) + 0.5) * s;
+    float k = 1.0 - q * (0.15 + 0.3 * xcellhash(float2(col, row), 9.0));
+    float2 local = (src - c) / k;
+    if (any(abs(local) > s * 0.5 - 0.5) || src.y < bounds.y || src.y > bounds.y + bounds.w) { return half4(0.0h); }
+    return layer.sample(clamp(c + local, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5)) * half(1.0 - q * q);
 }
 #endif

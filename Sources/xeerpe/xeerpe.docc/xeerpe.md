@@ -41,6 +41,7 @@ chained one after the other.
 - ``XeerpeContext``
 - ``XeerpeInput``
 - ``XeerpeWave``
+- ``XeerpeCurve``
 - ``XeerpeTrigger``
 - ``XeerpeTap``
 

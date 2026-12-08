@@ -263,6 +263,80 @@ extension XeerpeChain {
     /// the left and right edges and drifting slowly along them. `intensity`
     /// 0...1; 0 leaves the content alone. Holds still under Reduce Motion.
     public func lightLeak(_ tint: Color = Color(red: 1, green: 0.35, blue: 0.1), intensity: some XeerpeValueConvertible = 0.8) -> XeerpeChain { appending(XeerpeEffect.lightLeak(tint, intensity: intensity.xeerpeValue)) }
+    /// Crisper detail: each pixel pushed away from the mean of its
+    /// neighbours by `amount` (0.5 is subtle, 2 is strong). 0 or less leaves
+    /// the content alone. Not drawn on watchOS.
+    public static func sharpen(_ amount: some XeerpeValueConvertible = 0.8) -> XeerpeChain { XeerpeChain([XeerpeEffect.sharpen(amount.xeerpeValue)]) }
+    /// Crisper detail: each pixel pushed away from the mean of its
+    /// neighbours by `amount` (0.5 is subtle, 2 is strong). 0 or less leaves
+    /// the content alone. Not drawn on watchOS.
+    public func sharpen(_ amount: some XeerpeValueConvertible = 0.8) -> XeerpeChain { appending(XeerpeEffect.sharpen(amount.xeerpeValue)) }
+    /// A pencil drawing: `ink` where brightness or the outline changes,
+    /// `paper` where the content is flat. `strength` scales how dark a soft
+    /// edge gets. Not drawn on watchOS.
+    public static func sketch(ink: Color = Color(white: 0.15), paper: Color = Color(white: 0.96), strength: Double = 1.5) -> XeerpeChain { XeerpeChain([XeerpeEffect.sketch(ink: ink, paper: paper, strength: strength)]) }
+    /// A pencil drawing: `ink` where brightness or the outline changes,
+    /// `paper` where the content is flat. `strength` scales how dark a soft
+    /// edge gets. Not drawn on watchOS.
+    public func sketch(ink: Color = Color(white: 0.15), paper: Color = Color(white: 0.96), strength: Double = 1.5) -> XeerpeChain { appending(XeerpeEffect.sketch(ink: ink, paper: paper, strength: strength)) }
+    /// A kaleidoscope around the view's center: `segments` mirrored wedges,
+    /// the first pointing along `angle` degrees (0 is to the right), so a
+    /// signal such as `.tilt.x.mapped(to: -40, 40)` turns it. Fewer than 2
+    /// segments leaves the content alone. Not drawn on watchOS.
+    public static func kaleidoscope(segments: Int = 6, angle: some XeerpeValueConvertible = 0) -> XeerpeChain { XeerpeChain([XeerpeEffect.kaleidoscope(segments: segments, angle: angle.xeerpeValue)]) }
+    /// A kaleidoscope around the view's center: `segments` mirrored wedges,
+    /// the first pointing along `angle` degrees (0 is to the right), so a
+    /// signal such as `.tilt.x.mapped(to: -40, 40)` turns it. Fewer than 2
+    /// segments leaves the content alone. Not drawn on watchOS.
+    public func kaleidoscope(segments: Int = 6, angle: some XeerpeValueConvertible = 0) -> XeerpeChain { appending(XeerpeEffect.kaleidoscope(segments: segments, angle: angle.xeerpeValue)) }
+    /// Chromatic aberration, like a cheap lens: red and blue split apart
+    /// toward the edges, by up to `amount` points at the border, none at the
+    /// center. 0 leaves the content alone. Not drawn on watchOS.
+    public static func chromatic(_ amount: some XeerpeValueConvertible = 4) -> XeerpeChain { XeerpeChain([XeerpeEffect.chromatic(amount.xeerpeValue)]) }
+    /// Chromatic aberration, like a cheap lens: red and blue split apart
+    /// toward the edges, by up to `amount` points at the border, none at the
+    /// center. 0 leaves the content alone. Not drawn on watchOS.
+    public func chromatic(_ amount: some XeerpeValueConvertible = 4) -> XeerpeChain { appending(XeerpeEffect.chromatic(amount.xeerpeValue)) }
+    /// Ordered dither in color: each channel drops to `levels` steps (2 is
+    /// eight flat colors) with a 4x4 pattern between them, in cells of
+    /// `pixel` points. `amount` 0...1 blends from the content to the
+    /// dither; 0 leaves the content alone. Pair it with a `pixelate` of the
+    /// same size for a low-resolution preview. Not drawn on watchOS.
+    public static func colorDither(levels: Int = 4, pixel: some XeerpeValueConvertible = 1, amount: some XeerpeValueConvertible = 1) -> XeerpeChain { XeerpeChain([XeerpeEffect.colorDither(levels: levels, pixel: pixel.xeerpeValue, amount: amount.xeerpeValue)]) }
+    /// Ordered dither in color: each channel drops to `levels` steps (2 is
+    /// eight flat colors) with a 4x4 pattern between them, in cells of
+    /// `pixel` points. `amount` 0...1 blends from the content to the
+    /// dither; 0 leaves the content alone. Pair it with a `pixelate` of the
+    /// same size for a low-resolution preview. Not drawn on watchOS.
+    public func colorDither(levels: Int = 4, pixel: some XeerpeValueConvertible = 1, amount: some XeerpeValueConvertible = 1) -> XeerpeChain { appending(XeerpeEffect.colorDither(levels: levels, pixel: pixel.xeerpeValue, amount: amount.xeerpeValue)) }
+    /// A band of soft blur and rainbow fringe sweeping across the content as
+    /// `progress` goes from 0 to 1, lit with `tint`: the look of a state
+    /// changing, such as a payment going from sending to sent. `angle` in
+    /// degrees (0 left to right), `width` the band as a share of the sweep,
+    /// `amount` how far colors split at its middle, in points. At 0 and 1
+    /// the content is left alone. Not drawn on watchOS.
+    public static func fringeWave(progress: some XeerpeValueConvertible, angle: Double = 0, width: Double = 0.18, amount: Double = 10, tint: Color = Color(red: 0.4, green: 1, blue: 0.65)) -> XeerpeChain { XeerpeChain([XeerpeEffect.fringeWave(progress: progress.xeerpeValue, angle: angle, width: width, amount: amount, tint: tint)]) }
+    /// A band of soft blur and rainbow fringe sweeping across the content as
+    /// `progress` goes from 0 to 1, lit with `tint`: the look of a state
+    /// changing, such as a payment going from sending to sent. `angle` in
+    /// degrees (0 left to right), `width` the band as a share of the sweep,
+    /// `amount` how far colors split at its middle, in points. At 0 and 1
+    /// the content is left alone. Not drawn on watchOS.
+    public func fringeWave(progress: some XeerpeValueConvertible, angle: Double = 0, width: Double = 0.18, amount: Double = 10, tint: Color = Color(red: 0.4, green: 1, blue: 0.65)) -> XeerpeChain { appending(XeerpeEffect.fringeWave(progress: progress.xeerpeValue, angle: angle, width: width, amount: amount, tint: tint)) }
+    /// Crumpled paper: the content cut into facets about `cell` points
+    /// wide, each tilted and shaded its own way, with darker creases
+    /// between them. `amount` 0...1 is how crumpled; animate it to 0 and the
+    /// paper smooths out. The light comes from the top-left and moves with
+    /// `light`; `seed` picks another crumpling. 0 leaves the content alone.
+    /// Not drawn on watchOS.
+    public static func crumple(_ amount: some XeerpeValueConvertible = 1, cell: Double = 34, light: XeerpeVector = .constant(.zero), seed: Double = 0) -> XeerpeChain { XeerpeChain([XeerpeEffect.crumple(amount.xeerpeValue, cell: cell, light: light, seed: seed)]) }
+    /// Crumpled paper: the content cut into facets about `cell` points
+    /// wide, each tilted and shaded its own way, with darker creases
+    /// between them. `amount` 0...1 is how crumpled; animate it to 0 and the
+    /// paper smooths out. The light comes from the top-left and moves with
+    /// `light`; `seed` picks another crumpling. 0 leaves the content alone.
+    /// Not drawn on watchOS.
+    public func crumple(_ amount: some XeerpeValueConvertible = 1, cell: Double = 34, light: XeerpeVector = .constant(.zero), seed: Double = 0) -> XeerpeChain { appending(XeerpeEffect.crumple(amount.xeerpeValue, cell: cell, light: light, seed: seed)) }
     /// Polished edges: a band `width` points wide inside the content's
     /// outline becomes a facet that lights up where it faces the light and
     /// darkens where it faces away. With no tilt the light comes from the
@@ -415,6 +489,82 @@ extension XeerpeChain {
     /// A blurred, brightened copy of the content glowing behind it.
     /// `radius` in points, `intensity` 0...1. Off with Reduce Transparency.
     public func bloom(radius: some XeerpeValueConvertible = 18, intensity: some XeerpeValueConvertible = 0.8) -> XeerpeChain { appending(XeerpeEffect.bloom(radius: radius.xeerpeValue, intensity: intensity.xeerpeValue)) }
+    /// Holographic foil: fine rainbow rings around the light, bent into
+    /// lobes, screened over the content so dark surfaces shine where they
+    /// catch it. The rings sit `spacing` points apart and follow `light`
+    /// (-1...1; `.tilt` follows the device or the pointer). `intensity`
+    /// 0...1; 0 leaves the content alone. Not drawn on watchOS.
+    public static func holoLines(_ light: XeerpeVector = .tilt, spacing: Double = 5, intensity: Double = 0.7) -> XeerpeChain { XeerpeChain([XeerpeEffect.holoLines(light, spacing: spacing, intensity: intensity)]) }
+    /// Holographic foil: fine rainbow rings around the light, bent into
+    /// lobes, screened over the content so dark surfaces shine where they
+    /// catch it. The rings sit `spacing` points apart and follow `light`
+    /// (-1...1; `.tilt` follows the device or the pointer). `intensity`
+    /// 0...1; 0 leaves the content alone. Not drawn on watchOS.
+    public func holoLines(_ light: XeerpeVector = .tilt, spacing: Double = 5, intensity: Double = 0.7) -> XeerpeChain { appending(XeerpeEffect.holoLines(light, spacing: spacing, intensity: intensity)) }
+    /// Lines flowing across the view, drawn behind it: `lines` strokes
+    /// `width` points thick, each waving inside its own band, so they never
+    /// cross, and taking the next of `colors`. At `speed` 1 the waves drift
+    /// slowly; 0 holds them still and schedules no frames. Still under
+    /// Reduce Motion. Lines stay inside `shape`. Put it before a background
+    /// fill (`liquid`) to draw the lines on top of that fill.
+    public static func flowLines(_ colors: [Color] = [Color.white.opacity(0.35)], lines: Int = 18, speed: Double = 1, width: Double = 1, in shape: some Shape = Rectangle()) -> XeerpeChain { XeerpeChain([XeerpeEffect.flowLines(colors, lines: lines, speed: speed, width: width, in: shape)]) }
+    /// Lines flowing across the view, drawn behind it: `lines` strokes
+    /// `width` points thick, each waving inside its own band, so they never
+    /// cross, and taking the next of `colors`. At `speed` 1 the waves drift
+    /// slowly; 0 holds them still and schedules no frames. Still under
+    /// Reduce Motion. Lines stay inside `shape`. Put it before a background
+    /// fill (`liquid`) to draw the lines on top of that fill.
+    public func flowLines(_ colors: [Color] = [Color.white.opacity(0.35)], lines: Int = 18, speed: Double = 1, width: Double = 1, in shape: some Shape = Rectangle()) -> XeerpeChain { appending(XeerpeEffect.flowLines(colors, lines: lines, speed: speed, width: width, in: shape)) }
+    /// Reeded glass: vertical ribs `width` points wide, each mirroring and
+    /// stretching the content behind it like a fluted pane, with light
+    /// middles and dark seams. `amount` 0...1; 0 leaves the content alone.
+    /// Apply it to a background, not to text that must stay legible. Not
+    /// drawn on watchOS.
+    public static func reeded(_ amount: some XeerpeValueConvertible = 1, width: Double = 14) -> XeerpeChain { XeerpeChain([XeerpeEffect.reeded(amount.xeerpeValue, width: width)]) }
+    /// Reeded glass: vertical ribs `width` points wide, each mirroring and
+    /// stretching the content behind it like a fluted pane, with light
+    /// middles and dark seams. `amount` 0...1; 0 leaves the content alone.
+    /// Apply it to a background, not to text that must stay legible. Not
+    /// drawn on watchOS.
+    public func reeded(_ amount: some XeerpeValueConvertible = 1, width: Double = 14) -> XeerpeChain { appending(XeerpeEffect.reeded(amount.xeerpeValue, width: width)) }
+    /// Twists the content around its center: points within `radius` turn
+    /// by up to `amount` radians, most in the middle and not at all at the
+    /// radius. Negative turns the other way; 0 leaves the content alone.
+    /// Not drawn on watchOS.
+    public static func swirl(_ amount: some XeerpeValueConvertible = 2, radius: Double = 120) -> XeerpeChain { XeerpeChain([XeerpeEffect.swirl(amount.xeerpeValue, radius: radius)]) }
+    /// Twists the content around its center: points within `radius` turn
+    /// by up to `amount` radians, most in the middle and not at all at the
+    /// radius. Negative turns the other way; 0 leaves the content alone.
+    /// Not drawn on watchOS.
+    public func swirl(_ amount: some XeerpeValueConvertible = 2, radius: Double = 120) -> XeerpeChain { appending(XeerpeEffect.swirl(amount.xeerpeValue, radius: radius)) }
+    /// Breaks the content into tiles of `cell` points that shrink, fade and
+    /// fall up to `distance` points as `progress` goes from 0 to 1; columns
+    /// set off at slightly different times. 0 leaves the content alone, 1
+    /// leaves nothing. Tiles are drawn only inside the view's frame: pad
+    /// the view by `distance` at the bottom before the effect to watch them
+    /// fall. To animate it, build it in `xeerpe(animating:)`, which follows
+    /// `withAnimation` frame by frame. Not drawn on watchOS.
+    public static func shatter(progress: some XeerpeValueConvertible, cell: Double = 8, distance: Double = 80) -> XeerpeChain { XeerpeChain([XeerpeEffect.shatter(progress: progress.xeerpeValue, cell: cell, distance: distance)]) }
+    /// Breaks the content into tiles of `cell` points that shrink, fade and
+    /// fall up to `distance` points as `progress` goes from 0 to 1; columns
+    /// set off at slightly different times. 0 leaves the content alone, 1
+    /// leaves nothing. Tiles are drawn only inside the view's frame: pad
+    /// the view by `distance` at the bottom before the effect to watch them
+    /// fall. To animate it, build it in `xeerpe(animating:)`, which follows
+    /// `withAnimation` frame by frame. Not drawn on watchOS.
+    public func shatter(progress: some XeerpeValueConvertible, cell: Double = 8, distance: Double = 80) -> XeerpeChain { appending(XeerpeEffect.shatter(progress: progress.xeerpeValue, cell: cell, distance: distance)) }
+    /// A reflection on a glossy floor: a mirrored copy of the view `gap`
+    /// points below it, `opacity` 0...1 at the seam and fading out over
+    /// `length` 0...1 of the view's height, blurred by `blur` points. It
+    /// draws outside the view's frame and takes no space in the layout:
+    /// leave room under the view. Draws the view twice.
+    public static func reflection(gap: Double = 2, length: Double = 0.4, opacity: Double = 0.3, blur: Double = 1.5) -> XeerpeChain { XeerpeChain([XeerpeEffect.reflection(gap: gap, length: length, opacity: opacity, blur: blur)]) }
+    /// A reflection on a glossy floor: a mirrored copy of the view `gap`
+    /// points below it, `opacity` 0...1 at the seam and fading out over
+    /// `length` 0...1 of the view's height, blurred by `blur` points. It
+    /// draws outside the view's frame and takes no space in the layout:
+    /// leave room under the view. Draws the view twice.
+    public func reflection(gap: Double = 2, length: Double = 0.4, opacity: Double = 0.3, blur: Double = 1.5) -> XeerpeChain { appending(XeerpeEffect.reflection(gap: gap, length: length, opacity: opacity, blur: blur)) }
     /// A skeleton while `isLoading`, then the content revealed with
     /// `reveal`. Change `isLoading` inside `withAnimation` for the reveal to play.
     public static func loading(_ isLoading: Bool, reveal: XeerpeReveal = .wipe(angle: 0, softness: 0.35), glow: Color = .white) -> XeerpeChain { XeerpeChain([XeerpeEffect.loading(isLoading, reveal: reveal, glow: glow)]) }
@@ -577,6 +727,38 @@ extension XeerpeChain {
     /// `amplitude` is in points. Does nothing until the first tap and after
     /// it has faded.
     public func ripple(amplitude: some XeerpeValueConvertible = 9, frequency: some XeerpeValueConvertible = 14, speed: some XeerpeValueConvertible = 420, decay: some XeerpeValueConvertible = 2.2) -> XeerpeChain { appending(XeerpeEffect.ripple(amplitude: amplitude.xeerpeValue, frequency: frequency.xeerpeValue, speed: speed.xeerpeValue, decay: decay.xeerpeValue)) }
+    /// A sphere of `count` dots in `color`, turning slowly, drawn over the
+    /// view and fitted to its smaller side: a status orb for idle,
+    /// searching and done. Dots facing away are dimmer and smaller. `shade`
+    /// 0...1 turns the light from full to new moon, `ripple` 0...1 sends
+    /// waves over it, `drape` 0...1 lifts its lower edge into a hem. Each is
+    /// a signal, so a job's phase or a hover can move it. At `speed` 1 it
+    /// turns once every 10 s. Still under Reduce Motion.
+    public static func dotSphere(_ color: Color = .white, count: Int = 900, shade: some XeerpeValueConvertible = 0, ripple: some XeerpeValueConvertible = 0, drape: some XeerpeValueConvertible = 0, speed: Double = 1) -> XeerpeChain { XeerpeChain([XeerpeEffect.dotSphere(color, count: count, shade: shade.xeerpeValue, ripple: ripple.xeerpeValue, drape: drape.xeerpeValue, speed: speed)]) }
+    /// A sphere of `count` dots in `color`, turning slowly, drawn over the
+    /// view and fitted to its smaller side: a status orb for idle,
+    /// searching and done. Dots facing away are dimmer and smaller. `shade`
+    /// 0...1 turns the light from full to new moon, `ripple` 0...1 sends
+    /// waves over it, `drape` 0...1 lifts its lower edge into a hem. Each is
+    /// a signal, so a job's phase or a hover can move it. At `speed` 1 it
+    /// turns once every 10 s. Still under Reduce Motion.
+    public func dotSphere(_ color: Color = .white, count: Int = 900, shade: some XeerpeValueConvertible = 0, ripple: some XeerpeValueConvertible = 0, drape: some XeerpeValueConvertible = 0, speed: Double = 1) -> XeerpeChain { appending(XeerpeEffect.dotSphere(color, count: count, shade: shade.xeerpeValue, ripple: ripple.xeerpeValue, drape: drape.xeerpeValue, speed: speed)) }
+    /// Swells the content's own shape into a glossy cushion, highest in its
+    /// middle and rounding off `depth` points in from its outline: a blob,
+    /// a symbol or a word turns into a soft 3D toy. Lit from the top-left,
+    /// moved by `light`, with a specular spot (`gloss` 0...1) and a rainbow
+    /// rim where the surface turns away (`iridescence` 0...1). 0 depth
+    /// leaves the content alone. Cost grows with the area; not drawn on
+    /// watchOS.
+    public static func inflate(depth: Double = 14, light: XeerpeVector = .tilt, gloss: Double = 0.8, iridescence: Double = 0.6) -> XeerpeChain { XeerpeChain([XeerpeEffect.inflate(depth: depth, light: light, gloss: gloss, iridescence: iridescence)]) }
+    /// Swells the content's own shape into a glossy cushion, highest in its
+    /// middle and rounding off `depth` points in from its outline: a blob,
+    /// a symbol or a word turns into a soft 3D toy. Lit from the top-left,
+    /// moved by `light`, with a specular spot (`gloss` 0...1) and a rainbow
+    /// rim where the surface turns away (`iridescence` 0...1). 0 depth
+    /// leaves the content alone. Cost grows with the area; not drawn on
+    /// watchOS.
+    public func inflate(depth: Double = 14, light: XeerpeVector = .tilt, gloss: Double = 0.8, iridescence: Double = 0.6) -> XeerpeChain { appending(XeerpeEffect.inflate(depth: depth, light: light, gloss: gloss, iridescence: iridescence)) }
     /// Hides the content under drifting particles, like a chat spoiler.
     /// A tap dissolves them outward from the tap point in `duration`
     /// seconds; another tap brings them back. Apply it to the text, not to
@@ -661,6 +843,20 @@ extension XeerpeChain {
     /// card turned under a lamp. Clipped to `shape`; takes no touches. Off
     /// with Reduce Transparency.
     public func glare(_ vector: XeerpeVector = .tilt, intensity: Double = 0.5, in shape: some Shape = Rectangle()) -> XeerpeChain { appending(XeerpeEffect.glare(vector, intensity: intensity, in: shape)) }
+    /// Particles streaming along the outline of `shape`, each with a short
+    /// fading tail, like light running through a circuit or sap up a stem.
+    /// Any shape works, open paths too: a logo, a leaf, a line between two
+    /// cards. `speed` is in points a second; every particle varies it a
+    /// little. `size` is the head's radius. Drawn over the view in
+    /// `colors`, taking no touches; still under Reduce Motion.
+    public static func trail(along shape: some Shape, colors: [Color] = [.cyan, .mint, .white], count: Int = 24, size: Double = 1.5, tail: Double = 28, speed: Double = 60) -> XeerpeChain { XeerpeChain([XeerpeEffect.trail(along: shape, colors: colors, count: count, size: size, tail: tail, speed: speed)]) }
+    /// Particles streaming along the outline of `shape`, each with a short
+    /// fading tail, like light running through a circuit or sap up a stem.
+    /// Any shape works, open paths too: a logo, a leaf, a line between two
+    /// cards. `speed` is in points a second; every particle varies it a
+    /// little. `size` is the head's radius. Drawn over the view in
+    /// `colors`, taking no touches; still under Reduce Motion.
+    public func trail(along shape: some Shape, colors: [Color] = [.cyan, .mint, .white], count: Int = 24, size: Double = 1.5, tail: Double = 28, speed: Double = 60) -> XeerpeChain { appending(XeerpeEffect.trail(along: shape, colors: colors, count: count, size: size, tail: tail, speed: speed)) }
     /// Marks the view particles leave from in a transfer. It turns to dust
     /// over the first part of `progress`.
     public static func transferSource(progress: some XeerpeValueConvertible, angle: Double = 0) -> XeerpeChain { XeerpeChain([XeerpeEffect.transferSource(progress: progress.xeerpeValue, angle: angle)]) }
@@ -685,6 +881,30 @@ extension XeerpeChain {
     /// `progress` alone, so it can be scrubbed, reversed, or driven on two
     /// devices by the same shared value.
     public func transfer(progress: some XeerpeValueConvertible, colors: [Color] = [.white, .yellow, .orange], count: Int = 260, arc: Double = 0.25) -> XeerpeChain { appending(XeerpeEffect.transfer(progress: progress.xeerpeValue, colors: colors, count: count, arc: arc)) }
+    /// A tunnel of dotted rounded rectangles drawn over the view, seen from
+    /// its mouth, with a band of light running inward: each pass in the
+    /// next of `colors`, repainting the rings it has crossed. The far end
+    /// leans toward `focus` (-1...1; `.tilt` follows the device or the
+    /// pointer). `rings` deep; at `speed` 1 a pass takes 2 s. The band holds
+    /// still under Reduce Motion. Takes no touches.
+    public static func dotTunnel(colors: [Color] = [Color(red: 1, green: 0.35, blue: 0.55), Color(red: 0.55, green: 0.45, blue: 1), Color(red: 0.4, green: 0.75, blue: 1)], rings: Int = 32, focus: XeerpeVector = .constant(.zero), speed: Double = 1) -> XeerpeChain { XeerpeChain([XeerpeEffect.dotTunnel(colors: colors, rings: rings, focus: focus, speed: speed)]) }
+    /// A tunnel of dotted rounded rectangles drawn over the view, seen from
+    /// its mouth, with a band of light running inward: each pass in the
+    /// next of `colors`, repainting the rings it has crossed. The far end
+    /// leans toward `focus` (-1...1; `.tilt` follows the device or the
+    /// pointer). `rings` deep; at `speed` 1 a pass takes 2 s. The band holds
+    /// still under Reduce Motion. Takes no touches.
+    public func dotTunnel(colors: [Color] = [Color(red: 1, green: 0.35, blue: 0.55), Color(red: 0.55, green: 0.45, blue: 1), Color(red: 0.4, green: 0.75, blue: 1)], rings: Int = 32, focus: XeerpeVector = .constant(.zero), speed: Double = 1) -> XeerpeChain { appending(XeerpeEffect.dotTunnel(colors: colors, rings: rings, focus: focus, speed: speed)) }
+    /// A voice waveform of glowing dots along the bottom edge of the view,
+    /// colored across `colors`, swelling with `level` 0...1 (a microphone,
+    /// a model speaking, any signal). `columns` across, up to `height`
+    /// points tall. Takes no touches; still under Reduce Motion.
+    public static func voiceWave(level: some XeerpeValueConvertible, colors: [Color] = [Color(red: 0.3, green: 0.55, blue: 1), Color(red: 0.62, green: 0.4, blue: 1), Color(red: 1, green: 0.4, blue: 0.7), Color(red: 1, green: 0.65, blue: 0.35)], columns: Int = 48, height: Double = 64) -> XeerpeChain { XeerpeChain([XeerpeEffect.voiceWave(level: level.xeerpeValue, colors: colors, columns: columns, height: height)]) }
+    /// A voice waveform of glowing dots along the bottom edge of the view,
+    /// colored across `colors`, swelling with `level` 0...1 (a microphone,
+    /// a model speaking, any signal). `columns` across, up to `height`
+    /// points tall. Takes no touches; still under Reduce Motion.
+    public func voiceWave(level: some XeerpeValueConvertible, colors: [Color] = [Color(red: 0.3, green: 0.55, blue: 1), Color(red: 0.62, green: 0.4, blue: 1), Color(red: 1, green: 0.4, blue: 0.7), Color(red: 1, green: 0.65, blue: 0.35)], columns: Int = 48, height: Double = 64) -> XeerpeChain { appending(XeerpeEffect.voiceWave(level: level.xeerpeValue, colors: colors, columns: columns, height: height)) }
     /// Slow scale in and out. `amount` is the peak growth: 0.04 = +4%.
     public static func breathe(period: Double = 4, amount: Double = 0.04) -> XeerpeChain { XeerpeChain([XeerpeEffect.breathe(period: period, amount: amount)]) }
     /// Slow scale in and out. `amount` is the peak growth: 0.04 = +4%.
@@ -788,6 +1008,28 @@ extension XeerpeChain {
     public func irisReveal(progress: some XeerpeValueConvertible, from: UnitPoint = .center, glow: Color = .white) -> XeerpeChain { appending(XeerpeChain.irisReveal(progress: progress, from: from, glow: glow)) }
     /// Straight sweep; `angle` in degrees, 0 is left to right.
     public func wipeReveal(progress: some XeerpeValueConvertible, angle: Double = 0, glow: Color = .white) -> XeerpeChain { appending(XeerpeChain.wipeReveal(progress: progress, angle: angle, glow: glow)) }
+    /// A photo printed on paper and crumpled: facets and creases at
+    /// `crumple` 0...1, a warm faded grade and fine grain. Animate `crumple`
+    /// to 0 and the paper smooths out.
+    public func paper(crumple: some XeerpeValueConvertible = 0.6) -> XeerpeChain { appending(XeerpeChain.paper(crumple: crumple)) }
+    /// A pencil drawing on paper: sketch lines, a little grain and soft corners.
+    public func sketchbook() -> XeerpeChain { appending(XeerpeChain.sketchbook()) }
+    /// A plastic toy camera: punchy warm colors, red and blue splitting
+    /// toward the edges, dark corners and grain.
+    public func toyCamera() -> XeerpeChain { appending(XeerpeChain.toyCamera()) }
+    /// An image still arriving: at `progress` 0 big blocks of `maxCell`
+    /// points in dithered color, shrinking to the image itself at 1.
+    public func progressiveLoad(progress: some XeerpeValueConvertible, levels: Int = 4, maxCell: Double = 16) -> XeerpeChain { appending(XeerpeChain.progressiveLoad(progress: progress, levels: levels, maxCell: maxCell)) }
+    /// A holographic foil card: soft rainbow bands and fine rings that bend
+    /// around the light. Best on a dark surface.
+    public func holographic(_ light: XeerpeVector = .tilt) -> XeerpeChain { appending(XeerpeChain.holographic(light)) }
+    /// A case-study card: thin lines flowing over a slow `palette` flow,
+    /// with a little grain.
+    public func linework(_ palette: XeerpePalette = .ocean, in shape: some Shape = Rectangle()) -> XeerpeChain { appending(XeerpeChain.linework(palette, in: shape)) }
+    /// A `palette` flow seen through reeded glass, ribs `width` points
+    /// wide, in `shape`. Apply it to a background view: it refracts
+    /// everything it covers, text included.
+    public func fluted(_ palette: XeerpePalette = .orchid, width: Double = 18, in shape: some Shape = Rectangle()) -> XeerpeChain { appending(XeerpeChain.fluted(palette, width: width, in: shape)) }
 }
 
 extension XeerpePreset {

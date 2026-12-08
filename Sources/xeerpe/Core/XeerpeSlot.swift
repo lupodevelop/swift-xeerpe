@@ -69,6 +69,23 @@ public struct XeerpeProperty: Sendable, Hashable, RawRepresentable, ExpressibleB
     public static let flicker: Self = "flicker"
     public static let holo: Self = "holo"
     public static let chrome: Self = "chrome"
+    public static let sharpen: Self = "sharpen"
+    public static let sketch: Self = "sketch"
+    public static let kaleidoscope: Self = "kaleidoscope"
+    public static let chromatic: Self = "chromatic"
+    public static let trail: Self = "trail"
+    public static let dotSphere: Self = "dotSphere"
+    public static let fringeWave: Self = "fringeWave"
+    public static let inflate: Self = "inflate"
+    public static let crumple: Self = "crumple"
+    public static let voiceWave: Self = "voiceWave"
+    public static let dotTunnel: Self = "dotTunnel"
+    public static let holoLines: Self = "holoLines"
+    public static let flowLines: Self = "flowLines"
+    public static let reeded: Self = "reeded"
+    public static let swirl: Self = "swirl"
+    public static let reflection: Self = "reflection"
+    public static let shatter: Self = "shatter"
 }
 
 enum Xeerpe {
@@ -203,8 +220,8 @@ enum Xeerpe {
 
     /// Clamps to 0...1; NaN becomes 0.
     static func clampUnit(_ v: Double) -> Double { v.isNaN ? 0 : min(max(v, 0), 1) }
-    /// Clamps to 0...; NaN becomes 0.
-    static func clampNonNegative(_ v: Double) -> Double { v.isNaN ? 0 : max(v, 0) }
+    /// Clamps to 0...; NaN and infinity become 0.
+    static func clampNonNegative(_ v: Double) -> Double { v.isFinite ? max(v, 0) : 0 }
 
     /// Endpoints of a unit-length gradient axis through the center of the
     /// unit square, rotated `angleDegrees` clockwise from the +x axis.

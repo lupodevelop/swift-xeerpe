@@ -4,12 +4,13 @@ import SwiftUI
 /// 1 shown), so they follow `withAnimation`, can be reversed and interrupted
 /// mid-way, and need no frame updates of their own.
 public struct XeerpeReveal: Sendable {
-    enum Mode: Float { case wipe = 0, iris = 1, fluid = 2, dust = 3 }
+    enum Mode: Float { case wipe = 0, iris = 1, fluid = 2, dust = 3, dither = 4 }
     let mode: Mode
     let angle: Double
     let origin: UnitPoint
     let softness: Double
     let turbulence: Double
+    var cell = 0.0
 
     /// A straight edge sweeping across. `angle` in degrees: 0 left to right,
     /// 90 top to bottom. `softness` is the edge width as a fraction of the sweep.
@@ -37,6 +38,16 @@ public struct XeerpeReveal: Sendable {
     public static func dust(angle: Double = 0, grain: Double = 0.6, softness: Double = 0.08) -> XeerpeReveal {
         XeerpeReveal(mode: .dust, angle: angle, origin: .center, softness: softness, turbulence: grain)
     }
+
+    /// A wave of square cells `cell` points wide: the edge crosses as an
+    /// ordered-dither band along a slow curve, and the cells it has just
+    /// passed flash in colors scattered around the glow before settling.
+    /// `spread` 0...1 is how wide the dithered band is; `softness` how long
+    /// the cells keep their color. With `glow: .clear` nothing flashes.
+    public static func dither(angle: Double = 0, cell: Double = 6, spread: Double = 0.5, softness: Double = 0.12) -> XeerpeReveal {
+        XeerpeReveal(mode: .dither, angle: angle, origin: .center, softness: softness, turbulence: spread,
+                     cell: cell.isFinite ? max(cell, 1) : 6)
+    }
 }
 
 /// Animatable, so a change of `progress` under `withAnimation` or a
@@ -63,7 +74,7 @@ struct XeerpeRevealView: View, Animatable {
                 .boundingRect, .float(p), .float(Float(style.mode.rawValue)),
                 .float2(CGPoint(x: style.origin.x, y: style.origin.y)),
                 .float(Float(style.angle * .pi / 180)), .float(Float(Xeerpe.clampUnit(style.softness))),
-                .float(Float(Xeerpe.clampUnit(style.turbulence))), .color(glow)))
+                .float(Float(Xeerpe.clampUnit(style.turbulence))), .color(glow), .float(Float(style.cell))))
             .allowsHitTesting(Xeerpe.revealIsInteractive(p))
             .accessibilityHidden(!Xeerpe.revealIsInteractive(p))
         #endif

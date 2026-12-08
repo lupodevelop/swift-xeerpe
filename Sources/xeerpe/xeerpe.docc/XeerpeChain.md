@@ -61,6 +61,13 @@
 - ``XeerpeChain/riso(_:offset:grain:)-swift.method``
 - ``XeerpeChain/colorBleed(_:)-swift.method``
 - ``XeerpeChain/toon(levels:outline:width:ink:vivid:)-swift.method``
+- ``XeerpeChain/sharpen(_:)-swift.method``
+- ``XeerpeChain/sketch(ink:paper:strength:)-swift.method``
+- ``XeerpeChain/kaleidoscope(segments:angle:)-swift.method``
+- ``XeerpeChain/chromatic(_:)-swift.method``
+- ``XeerpeChain/colorDither(levels:pixel:amount:)-swift.method``
+- ``XeerpeChain/inflate(depth:light:gloss:iridescence:)-swift.method``
+- ``XeerpeChain/crumple(_:cell:light:seed:)-swift.method``
 
 ### Old screens
 
@@ -99,6 +106,17 @@
 - ``XeerpeChain/genie(progress:to:)-swift.method``
 - ``XeerpeChain/starfield(count:color:speed:tilt:)-swift.method``
 - ``XeerpeChain/dotField(focus:wave:origin:hue:arrows:)-swift.method``
+- ``XeerpeChain/trail(along:colors:count:size:tail:speed:)-swift.method``
+- ``XeerpeChain/dotSphere(_:count:shade:ripple:drape:speed:)-swift.method``
+- ``XeerpeChain/dotTunnel(colors:rings:focus:speed:)-swift.method``
+- ``XeerpeChain/holoLines(_:spacing:intensity:)-swift.method``
+- ``XeerpeChain/flowLines(_:lines:speed:width:in:)-swift.method``
+- ``XeerpeChain/reeded(_:width:)-swift.method``
+- ``XeerpeChain/swirl(_:radius:)-swift.method``
+- ``XeerpeChain/shatter(progress:cell:distance:)-swift.method``
+- ``XeerpeChain/reflection(gap:length:opacity:blur:)-swift.method``
+- ``XeerpeChain/fringeWave(progress:angle:width:amount:tint:)-swift.method``
+- ``XeerpeChain/voiceWave(level:colors:columns:height:)-swift.method``
 
 ### Depth and touch
 
@@ -139,6 +157,13 @@
 - ``XeerpeChain/cinematic()-swift.method``
 - ``XeerpeChain/polaroid()-swift.method``
 - ``XeerpeChain/film(leak:)-swift.method``
+- ``XeerpeChain/paper(crumple:)-swift.method``
+- ``XeerpeChain/holographic(_:)-swift.method``
+- ``XeerpeChain/linework(_:in:)-swift.method``
+- ``XeerpeChain/fluted(_:width:in:)-swift.method``
+- ``XeerpeChain/sketchbook()-swift.method``
+- ``XeerpeChain/toyCamera()-swift.method``
+- ``XeerpeChain/progressiveLoad(progress:levels:maxCell:)-swift.method``
 - ``XeerpeChain/noir()-swift.method``
 - ``XeerpeChain/duotone(_:_:)-swift.method``
 - ``XeerpeChain/holoCard(_:in:)-swift.method``
@@ -190,6 +215,13 @@
 - ``XeerpeChain/riso(_:offset:grain:)-swift.type.method``
 - ``XeerpeChain/colorBleed(_:)-swift.type.method``
 - ``XeerpeChain/toon(levels:outline:width:ink:vivid:)-swift.type.method``
+- ``XeerpeChain/sharpen(_:)-swift.type.method``
+- ``XeerpeChain/sketch(ink:paper:strength:)-swift.type.method``
+- ``XeerpeChain/kaleidoscope(segments:angle:)-swift.type.method``
+- ``XeerpeChain/chromatic(_:)-swift.type.method``
+- ``XeerpeChain/colorDither(levels:pixel:amount:)-swift.type.method``
+- ``XeerpeChain/inflate(depth:light:gloss:iridescence:)-swift.type.method``
+- ``XeerpeChain/crumple(_:cell:light:seed:)-swift.type.method``
 - ``XeerpeChain/scanlines(spacing:intensity:roll:)-swift.type.method``
 - ``XeerpeChain/phosphor(size:intensity:)-swift.type.method``
 - ``XeerpeChain/barrel(_:)-swift.type.method``
@@ -216,6 +248,17 @@
 - ``XeerpeChain/genie(progress:to:)-swift.type.method``
 - ``XeerpeChain/starfield(count:color:speed:tilt:)-swift.type.method``
 - ``XeerpeChain/dotField(focus:wave:origin:hue:arrows:)-swift.type.method``
+- ``XeerpeChain/trail(along:colors:count:size:tail:speed:)-swift.type.method``
+- ``XeerpeChain/dotSphere(_:count:shade:ripple:drape:speed:)-swift.type.method``
+- ``XeerpeChain/dotTunnel(colors:rings:focus:speed:)-swift.type.method``
+- ``XeerpeChain/holoLines(_:spacing:intensity:)-swift.type.method``
+- ``XeerpeChain/flowLines(_:lines:speed:width:in:)-swift.type.method``
+- ``XeerpeChain/reeded(_:width:)-swift.type.method``
+- ``XeerpeChain/swirl(_:radius:)-swift.type.method``
+- ``XeerpeChain/shatter(progress:cell:distance:)-swift.type.method``
+- ``XeerpeChain/reflection(gap:length:opacity:blur:)-swift.type.method``
+- ``XeerpeChain/fringeWave(progress:angle:width:amount:tint:)-swift.type.method``
+- ``XeerpeChain/voiceWave(level:colors:columns:height:)-swift.type.method``
 - ``XeerpeChain/tilt3D(_:angle:perspective:)-swift.type.method``
 - ``XeerpeChain/viewAngle(_:start:maxBlur:darken:)-swift.type.method``
 - ``XeerpeChain/glass(_:tint:interactive:in:)-swift.type.method``

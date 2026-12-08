@@ -188,3 +188,55 @@ extension XeerpeChain {
         XeerpeChain { .reveal(.wipe(angle: angle), progress: progress, glow: glow) }
     }
 }
+
+/// Looks built on the filters: each is a short chain, edited like any other.
+extension XeerpeChain {
+    /// A photo printed on paper and crumpled: facets and creases at
+    /// `crumple` 0...1, a warm faded grade and fine grain. Animate `crumple`
+    /// to 0 and the paper smooths out.
+    public static func paper(crumple: some XeerpeValueConvertible = 0.6) -> XeerpeChain {
+        XeerpeChain { .crumple(crumple).grade(warmth: 0.12, fade: 0.12).grain(0.12, animated: false) }
+    }
+
+    /// A pencil drawing on paper: sketch lines, a little grain and soft corners.
+    public static func sketchbook() -> XeerpeChain {
+        XeerpeChain { .sketch().grain(0.1, animated: false).vignette(0.25) }
+    }
+
+    /// A plastic toy camera: punchy warm colors, red and blue splitting
+    /// toward the edges, dark corners and grain.
+    public static func toyCamera() -> XeerpeChain {
+        XeerpeChain { .grade(contrast: 0.15, saturation: 0.25, warmth: 0.1).chromatic(6).vignette(0.55).grain(0.15, animated: false) }
+    }
+
+    /// An image still arriving: at `progress` 0 big blocks of `maxCell`
+    /// points in dithered color, shrinking to the image itself at 1.
+    public static func progressiveLoad(progress: some XeerpeValueConvertible, levels: Int = 4, maxCell: Double = 16) -> XeerpeChain {
+        let p = progress.xeerpeValue.map { Xeerpe.clampUnit($0) }
+        let top = maxCell.isFinite ? max(maxCell, 1) : 16
+        let cell = p.map { 1 + (top - 1) * (1 - $0) }
+        return XeerpeChain { .pixelate(cell).colorDither(levels: levels, pixel: cell, amount: p.map { 1 - $0 }) }
+    }
+}
+
+/// Surfaces and finishes built on the line effects.
+extension XeerpeChain {
+    /// A holographic foil card: soft rainbow bands and fine rings that bend
+    /// around the light. Best on a dark surface.
+    public static func holographic(_ light: XeerpeVector = .tilt) -> XeerpeChain {
+        XeerpeChain { .holo(light, intensity: 0.2).holoLines(light, intensity: 0.22) }
+    }
+
+    /// A case-study card: thin lines flowing over a slow `palette` flow,
+    /// with a little grain.
+    public static func linework(_ palette: XeerpePalette = .ocean, in shape: some Shape = Rectangle()) -> XeerpeChain {
+        XeerpeChain { .flowLines(lines: 22, in: shape).liquid(palette, speed: 0.5, in: shape).grain(0.08, animated: false) }
+    }
+
+    /// A `palette` flow seen through reeded glass, ribs `width` points
+    /// wide, in `shape`. Apply it to a background view: it refracts
+    /// everything it covers, text included.
+    public static func fluted(_ palette: XeerpePalette = .orchid, width: Double = 18, in shape: some Shape = Rectangle()) -> XeerpeChain {
+        XeerpeChain { .liquid(palette, speed: 0.6, in: shape).reeded(width: width) }
+    }
+}

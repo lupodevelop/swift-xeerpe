@@ -54,6 +54,13 @@
 - ``XeerpeEffect/riso(_:offset:grain:)-swift.type.method``
 - ``XeerpeEffect/colorBleed(_:)-swift.type.method``
 - ``XeerpeEffect/toon(levels:outline:width:ink:vivid:)-swift.type.method``
+- ``XeerpeEffect/sharpen(_:)-swift.type.method``
+- ``XeerpeEffect/sketch(ink:paper:strength:)-swift.type.method``
+- ``XeerpeEffect/kaleidoscope(segments:angle:)-swift.type.method``
+- ``XeerpeEffect/chromatic(_:)-swift.type.method``
+- ``XeerpeEffect/colorDither(levels:pixel:amount:)-swift.type.method``
+- ``XeerpeEffect/inflate(depth:light:gloss:iridescence:)-swift.type.method``
+- ``XeerpeEffect/crumple(_:cell:light:seed:)-swift.type.method``
 
 ### Old screens
 
@@ -89,6 +96,17 @@
 - ``XeerpeEffect/genie(progress:to:)-swift.type.method``
 - ``XeerpeEffect/starfield(count:color:speed:tilt:)-swift.type.method``
 - ``XeerpeEffect/dotField(focus:wave:origin:hue:arrows:)-swift.type.method``
+- ``XeerpeEffect/trail(along:colors:count:size:tail:speed:)-swift.type.method``
+- ``XeerpeEffect/dotSphere(_:count:shade:ripple:drape:speed:)-swift.type.method``
+- ``XeerpeEffect/dotTunnel(colors:rings:focus:speed:)-swift.type.method``
+- ``XeerpeEffect/holoLines(_:spacing:intensity:)-swift.type.method``
+- ``XeerpeEffect/flowLines(_:lines:speed:width:in:)-swift.type.method``
+- ``XeerpeEffect/reeded(_:width:)-swift.type.method``
+- ``XeerpeEffect/swirl(_:radius:)-swift.type.method``
+- ``XeerpeEffect/shatter(progress:cell:distance:)-swift.type.method``
+- ``XeerpeEffect/reflection(gap:length:opacity:blur:)-swift.type.method``
+- ``XeerpeEffect/fringeWave(progress:angle:width:amount:tint:)-swift.type.method``
+- ``XeerpeEffect/voiceWave(level:colors:columns:height:)-swift.type.method``
 
 ### Depth and touch
 
