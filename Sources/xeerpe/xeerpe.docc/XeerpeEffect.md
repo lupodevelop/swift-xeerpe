@@ -50,6 +50,7 @@
 - ``XeerpeEffect/duo(progress:from:maxBlur:fold:)-swift.type.method``
 - ``XeerpeEffect/vignette(_:)-swift.type.method``
 - ``XeerpeEffect/halftone(size:angle:ink:paper:colored:)-swift.type.method``
+- ``XeerpeEffect/cells(_:size:scale:palette:gap:depth:background:)-swift.type.method``
 - ``XeerpeEffect/dither(_:pixel:tones:)-swift.type.method``
 - ``XeerpeEffect/riso(_:offset:grain:)-swift.type.method``
 - ``XeerpeEffect/colorBleed(_:)-swift.type.method``
@@ -96,6 +97,7 @@
 - ``XeerpeEffect/genie(progress:to:)-swift.type.method``
 - ``XeerpeEffect/starfield(count:color:speed:tilt:)-swift.type.method``
 - ``XeerpeEffect/dotField(focus:wave:origin:hue:arrows:)-swift.type.method``
+- ``XeerpeEffect/flowField(_:colors:lines:width:dash:speed:background:)-swift.type.method``
 - ``XeerpeEffect/trail(along:colors:count:size:tail:speed:)-swift.type.method``
 - ``XeerpeEffect/dotSphere(_:count:shade:ripple:drape:speed:)-swift.type.method``
 - ``XeerpeEffect/dotTunnel(colors:rings:focus:speed:)-swift.type.method``

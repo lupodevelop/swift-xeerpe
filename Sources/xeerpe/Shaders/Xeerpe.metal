@@ -1326,3 +1326,142 @@ static float xcellhash(float2 cell, float seed) {
     return layer.sample(clamp(c + local, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5)) * half(1.0 - q * q);
 }
 #endif
+
+#if !TARGET_OS_WATCH
+// Cells: the view as a grid of marks `size` points wide. Each cell reads the
+// content at its center; `scale` (0 brightness, 1 darkness, 2 full) turns
+// that into a value v, and the mark's half width is sqrt(v) of the room the
+// gap leaves. With `count` palette colors the mark takes the palette at the
+// cell's brightness instead of the content's color. `shape` 0 dot, 1 ring,
+// 2 square, 3 block: a square centered in its cell whose sides run down and
+// to the right by `depth` of the cell, lit 0.72 on the
+// right face and 0.48 on the bottom. Sides reach into the next cells, so a
+// pixel not under its own top face also looks at the sides of the cells
+// left, above and above-left of it.
+struct XCellMark { half3 rgb; float v; };
+
+static XCellMark xcellmark(SwiftUI::Layer layer, float4 bounds, float size, int2 cell, float scale,
+                           half4 c0, half4 c1, half4 c2, half4 c3, float count) {
+    float2 c = bounds.xy + (float2(cell) + 0.5) * size;
+    c = clamp(floor(c) + 0.5, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5);
+    half4 s = layer.sample(c);
+    float a = float(s.a);
+    float3 rgb = a > 0.0 ? float3(s.rgb) / a : float3(0.0);
+    float l = xluma(rgb);
+    float v = (scale < 0.5 ? l : scale < 1.5 ? 1.0 - l : 1.0) * a;
+    if (count > 0.5) {
+        float t = clamp(l, 0.0, 1.0) * (count - 1.0);
+        int i = int(floor(t));
+        half4 pal[4] = { c0, c1, c2, c3 };
+        int j = min(i + 1, int(count) - 1);
+        rgb = mix(float3(pal[min(i, 3)].rgb), float3(pal[min(j, 3)].rgb), t - float(i));
+    }
+    return { half3(rgb), clamp(v, 0.0, 1.0) };
+}
+
+/// How much of the block of `cell` (top face 1, right side 2, bottom side 3,
+/// none 0) covers `o`, a point in view space relative to the bounds.
+static int xblockface(float2 o, int2 cell, float size, float r, float e) {
+    float2 l = o - (float2(cell) + 0.5) * size;
+    if (max(abs(l.x), abs(l.y)) <= r) { return 1; }
+    float lo = max(max(l.x - r, l.y - r), 0.0), hi = min(min(l.x + r, l.y + r), e);
+    if (lo > hi) { return 0; }
+    return l.x > l.y ? 2 : 3;
+}
+
+[[ stitchable ]] half4 xeerpeCells(float2 pos, SwiftUI::Layer layer, float4 bounds, float size, float shape, float scale,
+                                   float gap, float depth, half4 bg, half4 c0, half4 c1, half4 c2, half4 c3, float count) {
+    float2 o = pos - bounds.xy;
+    int2 cell = int2(floor(o / size));
+    half4 base = half4(bg.rgb * bg.a, bg.a);
+    float room = (1.0 - gap) * size * 0.5;
+    if (shape > 2.5) {
+        const int2 order[4] = { int2(0, 0), int2(-1, 0), int2(0, -1), int2(-1, -1) };
+        for (int k = 0; k < 4; k++) {
+            int2 c = cell + order[k];
+            XCellMark m = xcellmark(layer, bounds, size, c, scale, c0, c1, c2, c3, count);
+            if (m.v <= 0.001) { continue; }
+            float r = room * sqrt(m.v), e = depth * size * m.v;
+            int f = xblockface(o, c, size, r, e);
+            if (f == 1 && k > 0) { continue; }
+            if (f > 0) {
+                half shade = f == 1 ? 1.0h : f == 2 ? 0.72h : 0.48h;
+                return half4(m.rgb * shade, 1.0h);
+            }
+        }
+        return base;
+    }
+    XCellMark m = xcellmark(layer, bounds, size, cell, scale, c0, c1, c2, c3, count);
+    float r = room * sqrt(m.v);
+    float2 l = o - (float2(cell) + 0.5) * size;
+    float cover;
+    if (shape < 0.5) {
+        cover = clamp(r - length(l) + 0.5, 0.0, 1.0);
+    } else if (shape < 1.5) {
+        float t = max(1.0, r * 0.28);
+        cover = clamp(t * 0.5 - abs(length(l) - (r - t * 0.5)) + 0.5, 0.0, 1.0);
+    } else {
+        cover = clamp(r - max(abs(l.x), abs(l.y)) + 0.5, 0.0, 1.0);
+    }
+    cover *= min(r * 2.0, 1.0);
+    return mix(base, half4(m.rgb, 1.0h), half(cover));
+}
+
+// Flow field: lines along a field, drawn as level sets of its stream
+// function psi times `lines`, over `bg`. `kind` 0 swirl (log spiral arms
+// around `center`, `a` the twist), 1 dipole (poles `a` above and below
+// `center`, in units of the shorter side), 2 noise (contours of drifting
+// fbm, `a` its scale). Distances use the gradient of psi taken one pixel
+// over, with jumps of a whole turn (atan2's cut) removed, so lines keep
+// their width everywhere. `dash` < 1 cuts each line into dashes running
+// along it with `time`. Lines take `colors` in turn.
+static float xpsi(float2 q, float kind, float a, float t) {
+    if (kind < 0.5) {
+        return atan2(q.y, q.x) / 6.2831853 + a * log(max(length(q), 1e-4));
+    }
+    if (kind < 1.5) {
+        float2 p1 = float2(0.0, -a), p2 = float2(0.0, a);
+        return (atan2(q.y - p1.y, q.x - p1.x) - atan2(q.y - p2.y, q.x - p2.x)) / 6.2831853;
+    }
+    return xfbm(q * a + float2(0.0, t * 0.15));
+}
+
+static float xphi(float2 q, float kind, float a) {
+    if (kind < 0.5) { return log(max(length(q), 1e-4)); }
+    if (kind < 1.5) {
+        float r1 = length(q - float2(0.0, -a)), r2 = length(q - float2(0.0, a));
+        return log(max(r1, 1e-4) / max(r2, 1e-4));
+    }
+    return 0.0;
+}
+
+[[ stitchable ]] half4 xeerpeFlowField(float2 pos, half4 color, float4 bounds, float kind, float2 center, float a,
+                                       float lines, float width, float dash, float time, half4 bg,
+                                       half4 c0, half4 c1, half4 c2, half4 c3, float count) {
+    float unit = max(min(bounds.z, bounds.w), 1.0);
+    float2 origin = bounds.xy + center * bounds.zw;
+    float2 q = (pos - origin) / unit;
+    float px = 1.0 / unit;
+    float f = xpsi(q, kind, a, time) * lines;
+    float fx = xpsi(q + float2(px, 0.0), kind, a, time) * lines - f;
+    float fy = xpsi(q + float2(0.0, px), kind, a, time) * lines - f;
+    if (kind < 1.5) {
+        fx -= lines * round(fx / lines);
+        fy -= lines * round(fy / lines);
+    }
+    float g = max(length(float2(fx, fy)), 1e-4);
+    float d = abs(fract(f + 0.5) - 0.5) / g;
+    float cover = clamp(width * 0.5 - d + 0.5, 0.0, 1.0);
+    if (dash < 0.999 && kind < 1.5) {
+        float s = fract(xphi(q, kind, a) * 4.0 - time * 0.5);
+        cover *= smoothstep(dash + 0.04, dash - 0.04, s);
+    }
+    int n = max(int(count), 1);
+    int idx = int(floor(f + 0.5)) % n;
+    idx = idx < 0 ? idx + n : idx;
+    half4 pal[4] = { c0, c1, c2, c3 };
+    half4 line = pal[min(idx, 3)];
+    half4 base = half4(bg.rgb * bg.a, bg.a);
+    return mix(base, half4(line.rgb, 1.0h) * line.a, half(cover));
+}
+#endif

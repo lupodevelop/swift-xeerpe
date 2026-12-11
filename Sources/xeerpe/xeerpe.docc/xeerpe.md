@@ -61,6 +61,9 @@ chained one after the other.
 - ``XeerpeCatalog``
 - ``XeerpeCategory``
 - ``XeerpeLayer``
+- ``XeerpeCellShape``
+- ``XeerpeCellScale``
+- ``XeerpeField``
 
 ### Transitions and reveals
 

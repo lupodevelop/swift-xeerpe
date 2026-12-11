@@ -57,6 +57,7 @@
 - ``XeerpeChain/duo(progress:from:maxBlur:fold:)-swift.method``
 - ``XeerpeChain/vignette(_:)-swift.method``
 - ``XeerpeChain/halftone(size:angle:ink:paper:colored:)-swift.method``
+- ``XeerpeChain/cells(_:size:scale:palette:gap:depth:background:)-swift.method``
 - ``XeerpeChain/dither(_:pixel:tones:)-swift.method``
 - ``XeerpeChain/riso(_:offset:grain:)-swift.method``
 - ``XeerpeChain/colorBleed(_:)-swift.method``
@@ -106,6 +107,7 @@
 - ``XeerpeChain/genie(progress:to:)-swift.method``
 - ``XeerpeChain/starfield(count:color:speed:tilt:)-swift.method``
 - ``XeerpeChain/dotField(focus:wave:origin:hue:arrows:)-swift.method``
+- ``XeerpeChain/flowField(_:colors:lines:width:dash:speed:background:)-swift.method``
 - ``XeerpeChain/trail(along:colors:count:size:tail:speed:)-swift.method``
 - ``XeerpeChain/dotSphere(_:count:shade:ripple:drape:speed:)-swift.method``
 - ``XeerpeChain/dotTunnel(colors:rings:focus:speed:)-swift.method``
@@ -211,6 +213,7 @@
 - ``XeerpeChain/duo(progress:from:maxBlur:fold:)-swift.type.method``
 - ``XeerpeChain/vignette(_:)-swift.type.method``
 - ``XeerpeChain/halftone(size:angle:ink:paper:colored:)-swift.type.method``
+- ``XeerpeChain/cells(_:size:scale:palette:gap:depth:background:)-swift.type.method``
 - ``XeerpeChain/dither(_:pixel:tones:)-swift.type.method``
 - ``XeerpeChain/riso(_:offset:grain:)-swift.type.method``
 - ``XeerpeChain/colorBleed(_:)-swift.type.method``
@@ -248,6 +251,7 @@
 - ``XeerpeChain/genie(progress:to:)-swift.type.method``
 - ``XeerpeChain/starfield(count:color:speed:tilt:)-swift.type.method``
 - ``XeerpeChain/dotField(focus:wave:origin:hue:arrows:)-swift.type.method``
+- ``XeerpeChain/flowField(_:colors:lines:width:dash:speed:background:)-swift.type.method``
 - ``XeerpeChain/trail(along:colors:count:size:tail:speed:)-swift.type.method``
 - ``XeerpeChain/dotSphere(_:count:shade:ripple:drape:speed:)-swift.type.method``
 - ``XeerpeChain/dotTunnel(colors:rings:focus:speed:)-swift.type.method``

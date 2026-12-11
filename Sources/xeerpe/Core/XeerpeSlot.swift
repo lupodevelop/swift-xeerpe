@@ -86,6 +86,7 @@ public struct XeerpeProperty: Sendable, Hashable, RawRepresentable, ExpressibleB
     public static let swirl: Self = "swirl"
     public static let reflection: Self = "reflection"
     public static let shatter: Self = "shatter"
+    public static let cells: Self = "cells"
 }
 
 enum Xeerpe {
