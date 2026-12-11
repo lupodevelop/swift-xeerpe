@@ -21,7 +21,7 @@ xeerpe started as a TypeScript library for CSS backgrounds by
 ## Install
 
 ```swift
-.package(url: "https://github.com/lupodevelop/swift-xeerpe.git", from: "0.1.0")
+.package(url: "https://github.com/lupodevelop/swift-xeerpe.git", from: "0.3.0")
 ```
 
 and add `"xeerpe"` to your target's dependencies.
