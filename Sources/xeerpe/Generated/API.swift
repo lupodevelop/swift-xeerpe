@@ -86,7 +86,8 @@ extension XeerpeChain {
     /// Not drawn on watchOS.
     public func vignette(_ amount: some XeerpeValueConvertible = 0.5) -> XeerpeChain { appending(XeerpeEffect.vignette(amount.xeerpeValue)) }
     /// The content redrawn as a grid of marks, one per cell `size` points
-    /// wide: dots, rings, squares or raised blocks, sized by `scale` and
+    /// wide and `aspect` times as high: dots, rings, squares, raised blocks
+    /// or glyphs, sized (or, for glyphs, picked) by `scale` and
     /// colored like the content at the cell's center, or through `palette`
     /// (darkest first, up to four colors) when one is given. `gap` 0...0.9
     /// is the share of the cell left between marks; `depth` 0...1 how far
@@ -94,9 +95,10 @@ extension XeerpeChain {
     /// shows `background`. A size of 1 or less leaves the content alone,
     /// so animating it up from 1 breaks the content into cells. Not drawn
     /// on watchOS.
-    public static func cells(_ shape: XeerpeCellShape = .dot, size: some XeerpeValueConvertible = 8, scale: XeerpeCellScale = .brightness, palette: [Color] = [], gap: Double = 0.15, depth: Double = 0.5, background: Color = .clear) -> XeerpeChain { XeerpeChain([XeerpeEffect.cells(shape, size: size.xeerpeValue, scale: scale, palette: palette, gap: gap, depth: depth, background: background)]) }
+    public static func cells(_ shape: XeerpeCellShape = .dot, size: some XeerpeValueConvertible = 8, aspect: Double = 1, scale: XeerpeCellScale = .brightness, palette: [Color] = [], gap: Double = 0.15, depth: Double = 0.5, background: Color = .clear) -> XeerpeChain { XeerpeChain([XeerpeEffect.cells(shape, size: size.xeerpeValue, aspect: aspect, scale: scale, palette: palette, gap: gap, depth: depth, background: background)]) }
     /// The content redrawn as a grid of marks, one per cell `size` points
-    /// wide: dots, rings, squares or raised blocks, sized by `scale` and
+    /// wide and `aspect` times as high: dots, rings, squares, raised blocks
+    /// or glyphs, sized (or, for glyphs, picked) by `scale` and
     /// colored like the content at the cell's center, or through `palette`
     /// (darkest first, up to four colors) when one is given. `gap` 0...0.9
     /// is the share of the cell left between marks; `depth` 0...1 how far
@@ -104,21 +106,23 @@ extension XeerpeChain {
     /// shows `background`. A size of 1 or less leaves the content alone,
     /// so animating it up from 1 breaks the content into cells. Not drawn
     /// on watchOS.
-    public func cells(_ shape: XeerpeCellShape = .dot, size: some XeerpeValueConvertible = 8, scale: XeerpeCellScale = .brightness, palette: [Color] = [], gap: Double = 0.15, depth: Double = 0.5, background: Color = .clear) -> XeerpeChain { appending(XeerpeEffect.cells(shape, size: size.xeerpeValue, scale: scale, palette: palette, gap: gap, depth: depth, background: background)) }
+    public func cells(_ shape: XeerpeCellShape = .dot, size: some XeerpeValueConvertible = 8, aspect: Double = 1, scale: XeerpeCellScale = .brightness, palette: [Color] = [], gap: Double = 0.15, depth: Double = 0.5, background: Color = .clear) -> XeerpeChain { appending(XeerpeEffect.cells(shape, size: size.xeerpeValue, aspect: aspect, scale: scale, palette: palette, gap: gap, depth: depth, background: background)) }
     /// Lines drawn along `field` behind the view, over `background`: `lines`
     /// of them, `width` points thick, taking `colors` in turn (up to four).
-    /// `dash` below 1 cuts swirl and dipole lines into dashes that run
-    /// along them, `dash` being the lit share; the noise field drifts
-    /// instead. `speed` 1 is the natural pace, 0 holds still and schedules
+    /// `dash` below 1 cuts swirl and dipole lines into streaks that run
+    /// along them, each line at its own phase, pace and length, fading
+    /// toward the tail; `dash` is about the lit share. The noise field
+    /// drifts instead. A high `twist` winds a swirl into near circles. `speed` 1 is the natural pace, 0 holds still and schedules
     /// no frames; still under Reduce Motion. Put `cells` after it to break
     /// the lines into dots or blocks. Not drawn on watchOS, where the view
     /// gets the plain background.
     public static func flowField(_ field: XeerpeField = .swirl(), colors: [Color] = [.white], lines: Int = 24, width: Double = 1.2, dash: Double = 1, speed: Double = 1, background: Color = .clear) -> XeerpeChain { XeerpeChain([XeerpeEffect.flowField(field, colors: colors, lines: lines, width: width, dash: dash, speed: speed, background: background)]) }
     /// Lines drawn along `field` behind the view, over `background`: `lines`
     /// of them, `width` points thick, taking `colors` in turn (up to four).
-    /// `dash` below 1 cuts swirl and dipole lines into dashes that run
-    /// along them, `dash` being the lit share; the noise field drifts
-    /// instead. `speed` 1 is the natural pace, 0 holds still and schedules
+    /// `dash` below 1 cuts swirl and dipole lines into streaks that run
+    /// along them, each line at its own phase, pace and length, fading
+    /// toward the tail; `dash` is about the lit share. The noise field
+    /// drifts instead. A high `twist` winds a swirl into near circles. `speed` 1 is the natural pace, 0 holds still and schedules
     /// no frames; still under Reduce Motion. Put `cells` after it to break
     /// the lines into dots or blocks. Not drawn on watchOS, where the view
     /// gets the plain background.

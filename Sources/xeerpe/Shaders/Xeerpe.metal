@@ -1328,19 +1328,21 @@ static float xcellhash(float2 cell, float seed) {
 #endif
 
 #if !TARGET_OS_WATCH
-// Cells: the view as a grid of marks `size` points wide. Each cell reads the
-// content at its center; `scale` (0 brightness, 1 darkness, 2 full) turns
-// that into a value v, and the mark's half width is sqrt(v) of the room the
-// gap leaves. With `count` palette colors the mark takes the palette at the
-// cell's brightness instead of the content's color. `shape` 0 dot, 1 ring,
-// 2 square, 3 block: a square centered in its cell whose sides run down and
-// to the right by `depth` of the cell, lit 0.72 on the
-// right face and 0.48 on the bottom. Sides reach into the next cells, so a
-// pixel not under its own top face also looks at the sides of the cells
-// left, above and above-left of it.
+// Cells: the view as a grid of marks `size` points wide and high (x, y).
+// Each cell reads the content at its center; `scale` (0 brightness, 1
+// darkness, 2 full) turns that into a value v. With `count` palette colors
+// the mark takes the palette at the cell's brightness instead of the
+// content's color. `shape` 0 dot, 1 ring, 2 square, 3 block, 4 glyphs. Dot,
+// ring and square grow with sqrt(v) inside the room the gap leaves. A block
+// is a square centered in its cell whose sides run down and to the right by
+// `depth` of the cell, lit 0.72 on the right face and 0.48 on the bottom;
+// sides reach into the next cells, so a pixel not under its own top face
+// also looks at the sides of the cells left, above and above-left of it.
+// Glyphs are full size and pick their mark from v in six steps: dot, plus,
+// ring, hollow square, ring around a dot, filled square.
 struct XCellMark { half3 rgb; float v; };
 
-static XCellMark xcellmark(SwiftUI::Layer layer, float4 bounds, float size, int2 cell, float scale,
+static XCellMark xcellmark(SwiftUI::Layer layer, float4 bounds, float2 size, int2 cell, float scale,
                            half4 c0, half4 c1, half4 c2, half4 c3, float count) {
     float2 c = bounds.xy + (float2(cell) + 0.5) * size;
     c = clamp(floor(c) + 0.5, bounds.xy + 0.5, bounds.xy + bounds.zw - 0.5);
@@ -1361,27 +1363,48 @@ static XCellMark xcellmark(SwiftUI::Layer layer, float4 bounds, float size, int2
 
 /// How much of the block of `cell` (top face 1, right side 2, bottom side 3,
 /// none 0) covers `o`, a point in view space relative to the bounds.
-static int xblockface(float2 o, int2 cell, float size, float r, float e) {
+static int xblockface(float2 o, int2 cell, float2 size, float2 r, float e) {
     float2 l = o - (float2(cell) + 0.5) * size;
-    if (max(abs(l.x), abs(l.y)) <= r) { return 1; }
-    float lo = max(max(l.x - r, l.y - r), 0.0), hi = min(min(l.x + r, l.y + r), e);
+    if (abs(l.x) <= r.x && abs(l.y) <= r.y) { return 1; }
+    float lo = max(max(l.x - r.x, l.y - r.y), 0.0), hi = min(min(l.x + r.x, l.y + r.y), e);
     if (lo > hi) { return 0; }
     return l.x > l.y ? 2 : 3;
 }
 
-[[ stitchable ]] half4 xeerpeCells(float2 pos, SwiftUI::Layer layer, float4 bounds, float size, float shape, float scale,
+static float xringcover(float d, float r, float t) { return clamp(t * 0.5 - abs(d - (r - t * 0.5)) + 0.5, 0.0, 1.0); }
+
+/// Coverage of glyph step `k` (1...6) at `l`, in a room of half width `r`.
+static float xglyph(float2 l, float r, int k) {
+    float d = length(l), m = max(abs(l.x), abs(l.y)), t = max(1.0, r * 0.26);
+    switch (k) {
+        case 1: return clamp(r * 0.38 - d + 0.5, 0.0, 1.0);
+        case 2: {
+            float arm = r * 0.85, w = t * 0.5;
+            float h = clamp(w - abs(l.y) + 0.5, 0.0, 1.0) * clamp(arm - abs(l.x) + 0.5, 0.0, 1.0);
+            float v = clamp(w - abs(l.x) + 0.5, 0.0, 1.0) * clamp(arm - abs(l.y) + 0.5, 0.0, 1.0);
+            return max(h, v);
+        }
+        case 3: return xringcover(d, r * 0.85, t);
+        case 4: return clamp(t * 0.5 - abs(m - (r * 0.8 - t * 0.5)) + 0.5, 0.0, 1.0);
+        case 5: return max(xringcover(d, r * 0.9, t * 0.8), clamp(r * 0.3 - d + 0.5, 0.0, 1.0));
+        default: return clamp(r * 0.9 - m + 0.5, 0.0, 1.0);
+    }
+}
+
+[[ stitchable ]] half4 xeerpeCells(float2 pos, SwiftUI::Layer layer, float4 bounds, float2 size, float shape, float scale,
                                    float gap, float depth, half4 bg, half4 c0, half4 c1, half4 c2, half4 c3, float count) {
     float2 o = pos - bounds.xy;
     int2 cell = int2(floor(o / size));
     half4 base = half4(bg.rgb * bg.a, bg.a);
-    float room = (1.0 - gap) * size * 0.5;
-    if (shape > 2.5) {
+    float2 room = (1.0 - gap) * size * 0.5;
+    if (shape > 2.5 && shape < 3.5) {
         const int2 order[4] = { int2(0, 0), int2(-1, 0), int2(0, -1), int2(-1, -1) };
         for (int k = 0; k < 4; k++) {
             int2 c = cell + order[k];
             XCellMark m = xcellmark(layer, bounds, size, c, scale, c0, c1, c2, c3, count);
             if (m.v <= 0.001) { continue; }
-            float r = room * sqrt(m.v), e = depth * size * m.v;
+            float2 r = room * sqrt(m.v);
+            float e = depth * min(size.x, size.y) * m.v;
             int f = xblockface(o, c, size, r, e);
             if (f == 1 && k > 0) { continue; }
             if (f > 0) {
@@ -1392,18 +1415,24 @@ static int xblockface(float2 o, int2 cell, float size, float r, float e) {
         return base;
     }
     XCellMark m = xcellmark(layer, bounds, size, cell, scale, c0, c1, c2, c3, count);
-    float r = room * sqrt(m.v);
     float2 l = o - (float2(cell) + 0.5) * size;
     float cover;
-    if (shape < 0.5) {
-        cover = clamp(r - length(l) + 0.5, 0.0, 1.0);
-    } else if (shape < 1.5) {
-        float t = max(1.0, r * 0.28);
-        cover = clamp(t * 0.5 - abs(length(l) - (r - t * 0.5)) + 0.5, 0.0, 1.0);
+    if (shape > 3.5) {
+        int k = int(ceil(m.v * 6.0 - 0.05));
+        float r = min(room.x, room.y);
+        cover = k <= 0 ? 0.0 : xglyph(l, r, min(k, 6));
     } else {
-        cover = clamp(r - max(abs(l.x), abs(l.y)) + 0.5, 0.0, 1.0);
+        float2 r2 = room * sqrt(m.v);
+        float r = min(r2.x, r2.y);
+        if (shape < 0.5) {
+            cover = clamp(r - length(l) + 0.5, 0.0, 1.0);
+        } else if (shape < 1.5) {
+            cover = xringcover(length(l), r, max(1.0, r * 0.28));
+        } else {
+            cover = clamp(r2.x - abs(l.x) + 0.5, 0.0, 1.0) * clamp(r2.y - abs(l.y) + 0.5, 0.0, 1.0);
+        }
+        cover *= min(r * 2.0, 1.0);
     }
-    cover *= min(r * 2.0, 1.0);
     return mix(base, half4(m.rgb, 1.0h), half(cover));
 }
 
@@ -1413,7 +1442,7 @@ static int xblockface(float2 o, int2 cell, float size, float r, float e) {
 // `center`, in units of the shorter side), 2 noise (contours of drifting
 // fbm, `a` its scale). Distances use the gradient of psi taken one pixel
 // over, with jumps of a whole turn (atan2's cut) removed, so lines keep
-// their width everywhere. `dash` < 1 cuts each line into dashes running
+// their width everywhere. `dash` < 1 cuts each line into streaks running
 // along it with `time`. Lines take `colors` in turn.
 static float xpsi(float2 q, float kind, float a, float t) {
     if (kind < 0.5) {
@@ -1427,7 +1456,13 @@ static float xpsi(float2 q, float kind, float a, float t) {
 }
 
 static float xphi(float2 q, float kind, float a) {
-    if (kind < 0.5) { return log(max(length(q), 1e-4)); }
+    if (kind < 0.5) {
+        // Along a spiral the angle always moves; at no twist it is a spoke and
+        // the radius moves instead. The angle term jumps by one turn at
+        // atan2's cut, which whole dash counts hide.
+        float r = log(max(length(q), 1e-4));
+        return a > 0.05 ? atan2(q.y, q.x) / 6.2831853 - a * r : r;
+    }
     if (kind < 1.5) {
         float r1 = length(q - float2(0.0, -a)), r2 = length(q - float2(0.0, a));
         return log(max(r1, 1e-4) / max(r2, 1e-4));
@@ -1453,8 +1488,15 @@ static float xphi(float2 q, float kind, float a) {
     float d = abs(fract(f + 0.5) - 0.5) / g;
     float cover = clamp(width * 0.5 - d + 0.5, 0.0, 1.0);
     if (dash < 0.999 && kind < 1.5) {
-        float s = fract(xphi(q, kind, a) * 4.0 - time * 0.5);
-        cover *= smoothstep(dash + 0.04, dash - 0.04, s);
+        // Each line gets its own phase, dash count, speed and length, and a
+        // dash fades from its head back along its tail, like a streak.
+        // Modulo the line count, so a line keeps its index across atan2's cut.
+        float line = fmod(floor(f + 0.5) + lines * 64.0, lines);
+        float h1 = xhash(float2(line, 7.0)), h2 = xhash(float2(line, 19.0)), h3 = xhash(float2(line, 31.0));
+        float n = floor(2.0 + 4.0 * h2);
+        float len = clamp(dash * (0.5 + h3), 0.02, 0.98);
+        float s = fract(xphi(q, kind, a) * n + h1 - time * 0.5 * (0.6 + 0.8 * h3));
+        cover *= smoothstep(len + 0.02, len - 0.02, s) * (0.35 + 0.65 * (1.0 - s / len));
     }
     int n = max(int(count), 1);
     int idx = int(floor(f + 0.5)) % n;

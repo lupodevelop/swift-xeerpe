@@ -57,7 +57,7 @@
 - ``XeerpeChain/duo(progress:from:maxBlur:fold:)-swift.method``
 - ``XeerpeChain/vignette(_:)-swift.method``
 - ``XeerpeChain/halftone(size:angle:ink:paper:colored:)-swift.method``
-- ``XeerpeChain/cells(_:size:scale:palette:gap:depth:background:)-swift.method``
+- ``XeerpeChain/cells(_:size:aspect:scale:palette:gap:depth:background:)-swift.method``
 - ``XeerpeChain/dither(_:pixel:tones:)-swift.method``
 - ``XeerpeChain/riso(_:offset:grain:)-swift.method``
 - ``XeerpeChain/colorBleed(_:)-swift.method``
@@ -213,7 +213,7 @@
 - ``XeerpeChain/duo(progress:from:maxBlur:fold:)-swift.type.method``
 - ``XeerpeChain/vignette(_:)-swift.type.method``
 - ``XeerpeChain/halftone(size:angle:ink:paper:colored:)-swift.type.method``
-- ``XeerpeChain/cells(_:size:scale:palette:gap:depth:background:)-swift.type.method``
+- ``XeerpeChain/cells(_:size:aspect:scale:palette:gap:depth:background:)-swift.type.method``
 - ``XeerpeChain/dither(_:pixel:tones:)-swift.type.method``
 - ``XeerpeChain/riso(_:offset:grain:)-swift.type.method``
 - ``XeerpeChain/colorBleed(_:)-swift.type.method``

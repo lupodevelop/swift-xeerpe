@@ -87,6 +87,34 @@ private let pureBlue = Color(.sRGB, red: 0, green: 0, blue: 1)
         #expect(dark(above))
     }
 
+    /// Glyph cells pick their mark by value: nothing at 0, a filled square
+    /// at full value, smaller or hollow marks between, a different one for
+    /// clearly different values.
+    @Test func glyphsChangeWithTheValue() throws {
+        func ink(_ grey: Double) throws -> [Bool] {
+            let p = try #require(render(solid(Color(white: grey)), .cells(.glyphs, size: 20, background: .black)))
+            return (0..<20).flatMap { y in (0..<20).map { x in pixel(p, 20 + x, 20 + y)[0] > 8 } }
+        }
+        func share(_ m: [Bool]) -> Double { Double(m.filter { $0 }.count) / Double(m.count) }
+        #expect(share(try ink(0)) == 0)
+        #expect(share(try ink(1)) > 0.55)
+        let mid = try ink(0.5), low = try ink(0.25)
+        #expect(share(mid) > 0.03 && share(mid) < 0.55)
+        #expect(share(low) > 0.01 && share(low) < 0.55)
+        #expect(mid != low)
+    }
+
+    /// `aspect` makes cells taller than wide: with 2, one cell reaches from
+    /// the white top down past the point where square cells turn black.
+    @Test func aspectStretchesTheCells() throws {
+        let split = VStack(spacing: 0) { Color.white.frame(height: 15); Color.black.frame(height: 25) }.frame(width: 40, height: 40)
+        let square = try #require(render(split, .cells(.square, size: 10, scale: .full, gap: 0)))
+        let tall = try #require(render(split, .cells(.square, size: 10, aspect: 2, scale: .full, gap: 0)))
+        #expect(dark(pixel(square, 5, 12)))
+        #expect(bright(pixel(tall, 5, 12)))
+        #expect(pixel(tall, 5, 2) == pixel(tall, 5, 18))
+    }
+
     @Test func itIsOneEffectOnTheContent() {
         let e = XeerpeChain { .cells() }.effects
         #expect(e.map(\.name) == ["cells"])

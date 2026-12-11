@@ -11,6 +11,10 @@ public enum XeerpeCellShape: Sendable, Hashable {
     /// A square raised off the view: its side faces show below it and to
     /// its right, darker than its top.
     case block
+    /// A mark picked by value in six steps, from a small dot through a
+    /// plus, a ring, a hollow square and a ring around a dot to a filled
+    /// square, always at full size. Reads like text made of shapes.
+    case glyphs
 }
 
 /// What sets the size of each cell's mark.
@@ -38,7 +42,8 @@ public enum XeerpeField: Sendable, Hashable {
 
 extension XeerpeEffect {
     /// The content redrawn as a grid of marks, one per cell `size` points
-    /// wide: dots, rings, squares or raised blocks, sized by `scale` and
+    /// wide and `aspect` times as high: dots, rings, squares, raised blocks
+    /// or glyphs, sized (or, for glyphs, picked) by `scale` and
     /// colored like the content at the cell's center, or through `palette`
     /// (darkest first, up to four colors) when one is given. `gap` 0...0.9
     /// is the share of the cell left between marks; `depth` 0...1 how far
@@ -46,12 +51,13 @@ extension XeerpeEffect {
     /// shows `background`. A size of 1 or less leaves the content alone,
     /// so animating it up from 1 breaks the content into cells. Not drawn
     /// on watchOS.
-    public static func cells(_ shape: XeerpeCellShape = .dot, size: XeerpeValue = 8, scale: XeerpeCellScale = .brightness,
+    public static func cells(_ shape: XeerpeCellShape = .dot, size: XeerpeValue = 8, aspect: Double = 1, scale: XeerpeCellScale = .brightness,
                              palette: [Color] = [], gap: Double = 0.15, depth: Double = 0.5, background: Color = .clear) -> XeerpeEffect {
         #if os(watchOS)
         .passthrough("cells", claims: [.cells], inputs: size.inputs)
         #else
-        let kind: Float = switch shape { case .dot: 0; case .ring: 1; case .square: 2; case .block: 3 }
+        let kind: Float = switch shape { case .dot: 0; case .ring: 1; case .square: 2; case .block: 3; case .glyphs: 4 }
+        let tall = aspect.isFinite ? min(max(aspect, 0.25), 4) : 1
         let by: Float = switch scale { case .brightness: 0; case .darkness: 1; case .full: 2 }
         let pal = Array(palette.prefix(4)), c = pal + Array(repeating: Color.clear, count: 4 - pal.count)
         let g = gap.isFinite ? min(max(gap, 0), 0.9) : 0.15, d = depth.isFinite ? min(max(depth, 0), 1) : 0.5
@@ -59,18 +65,19 @@ extension XeerpeEffect {
             let s = size.value(in: ctx)
             guard s.isFinite, s > 1 else { return nil }
             return .layer(XeerpeShaders.library.xeerpeCells(
-                .boundingRect, .float(s), .float(kind), .float(by), .float(g), .float(d), .color(background),
+                .boundingRect, .float2(CGPoint(x: s, y: s * tall)), .float(kind), .float(by), .float(g), .float(d), .color(background),
                 .color(c[0]), .color(c[1]), .color(c[2]), .color(c[3]), .float(Float(pal.count))),
-                maxSampleOffset: CGSize(width: s * 2, height: s * 2))
+                maxSampleOffset: CGSize(width: s * 2, height: s * tall * 2))
         }
         #endif
     }
 
     /// Lines drawn along `field` behind the view, over `background`: `lines`
     /// of them, `width` points thick, taking `colors` in turn (up to four).
-    /// `dash` below 1 cuts swirl and dipole lines into dashes that run
-    /// along them, `dash` being the lit share; the noise field drifts
-    /// instead. `speed` 1 is the natural pace, 0 holds still and schedules
+    /// `dash` below 1 cuts swirl and dipole lines into streaks that run
+    /// along them, each line at its own phase, pace and length, fading
+    /// toward the tail; `dash` is about the lit share. The noise field
+    /// drifts instead. A high `twist` winds a swirl into near circles. `speed` 1 is the natural pace, 0 holds still and schedules
     /// no frames; still under Reduce Motion. Put `cells` after it to break
     /// the lines into dots or blocks. Not drawn on watchOS, where the view
     /// gets the plain background.
